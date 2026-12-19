@@ -50,7 +50,7 @@ class KakaoRouteParserTest {
         assertEquals(1200, route.totalDistanceMeters)
         assertEquals(2, route.waypoints.size)
         assertEquals(2, route.routePath.size)
-        assertTrue(route.waypoints[0].customLabel.contains("↱ 우회전"))
+        assertTrue(route.waypoints[0].customLabel.contains("▶ 우회전"))
     }
 
     @Test

@@ -43,14 +43,14 @@ object HudFormatter {
     )
 
     private val DIRECTION_RULES: List<Pair<Regex, String>> = listOf(
-        Regex("(?i)(우회전|오른쪽\\s*방향|오른쪽으로|turn\\s+right|keep\\s+right)") to "↱ 우회전",
-        Regex("(?i)(좌회전|왼쪽\\s*방향|왼쪽으로|turn\\s+left|keep\\s+left)") to "↰ 좌회전",
-        Regex("(?i)(유턴|u\\s*-?\\s*turn|u턴)") to "↶ 유턴",
-        Regex("(?i)(직진|계속\\s*이동|go\\s+straight|continue)") to "↑ 직진",
-        Regex("(?i)(목적지\\s*도착|도착했습니다|arrived|destination)") to "◎ 도착",
-        Regex("(?i)(하차\\s*알림|하차하세요|내리세요|이번\\s*정류장\\s*하차)") to "↓ 하차",
-        Regex("(?i)(승차|탑승)") to "↑ 탑승",
-        Regex("(?i)(환승)") to "⇄ 환승"
+        Regex("(?i)(우회전|오른쪽\\s*방향|오른쪽으로|turn\\s+right|keep\\s+right)") to "▶ 우회전",
+        Regex("(?i)(좌회전|왼쪽\\s*방향|왼쪽으로|turn\\s+left|keep\\s+left)") to "◀ 좌회전",
+        Regex("(?i)(유턴|u\\s*-?\\s*turn|u턴)") to "▼ 유턴",
+        Regex("(?i)(직진|계속\\s*이동|go\\s+straight|continue)") to "▲ 직진",
+        Regex("(?i)(목적지\\s*도착|도착했습니다|arrived|destination)") to "◎도착",
+        Regex("(?i)(하차\\s*알림|하차하세요|내리세요|이번\\s*정류장\\s*하차)") to "[하차]",
+        Regex("(?i)(승차|탑승)") to "[탑승]",
+        Regex("(?i)(환승)") to "[환승]"
     )
 
     private val DISTANCE_SPACE = Regex("(\\d+(?:\\.\\d+)?)\\s*(m|km|미터|킬로미터)", RegexOption.IGNORE_CASE)
@@ -162,6 +162,6 @@ class HudDeduplicator(private val debounceMs: Long = 2500L) {
 
     private fun extractSymbol(text: String?): Char? {
         if (text.isNullOrEmpty()) return null
-        return text.firstOrNull { it in listOf('↱', '↰', '↶', '↑', '◎', '↓', '⇄') }
+        return text.firstOrNull { it in listOf('▲', '▶', '◀', '▼', '◎') }
     }
 }

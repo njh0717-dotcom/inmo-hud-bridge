@@ -95,7 +95,7 @@ class MainActivity : AppCompatActivity(), LocationListener {
             javaScriptEnabled = true
             domStorageEnabled = true
             cacheMode = WebSettings.LOAD_DEFAULT
-            userAgentString = "InmoHudBridge/0.4.1 (Android)"
+            userAgentString = "InmoHudBridge/0.4.2 (Android)"
         }
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -245,7 +245,7 @@ class MainActivity : AppCompatActivity(), LocationListener {
         val useMap = HudConfig.isBigPictureMapEnabled(this)
         val mode = HudConfig.getRouteMode(this)
 
-        val title = if (useOneLine) "▲ 50m → ↱ 우회전 → ◎" else "↱ 50m 앞 우회전"
+        val title = if (useOneLine) "▲ 50m → ▶ 우회전 → ◎도착" else "▶ 50m 앞 우회전"
         val body = if (useDetail) "수송로 방면 (테스트 · ${mode.label})" else ""
         val sample = HudMessage(title = title, body = body)
 

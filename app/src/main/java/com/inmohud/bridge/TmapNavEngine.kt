@@ -10,7 +10,7 @@ import kotlin.math.sqrt
 data class HudDisplayOptions(
     val oneLineSummary: Boolean = true,
     val detailText: Boolean = true,
-    val bigPictureMap: Boolean = true
+    val bigPictureMap: Boolean = false
 )
 
 data class NavTickOutput(
@@ -39,9 +39,9 @@ class TmapNavEngine(
         val firstLabel = first?.let { waypointLabel(it) }.orEmpty()
 
         val title = if (displayOptions.oneLineSummary) {
-            HudFormatter.truncateSafe("▲ ${route.mode.label} → $firstLabel → ◎")
+            HudFormatter.truncateSafe("▲ ${route.mode.label} → $firstLabel → ◎도착")
         } else {
-            HudFormatter.truncateSafe("▶ ${route.destinationName}")
+            HudFormatter.truncateSafe("◎ ${route.destinationName}")
         }
 
         val body = if (displayOptions.detailText) {
@@ -78,7 +78,7 @@ class TmapNavEngine(
             lastAlertSentAtMs = nowMs
             lastAlertWaypointIndex = currentIndex
             val msg = HudMessage(
-                title = "◎ 목적지 도착",
+                title = "◎도착",
                 body = if (displayOptions.detailText) HudFormatter.truncateSafe(route.destinationName) else ""
             )
             return NavTickOutput(msg, "도착: ${route.destinationName}", true, currentIndex)
@@ -144,7 +144,7 @@ class TmapNavEngine(
         next: NavWaypoint?,
         roundedDist: Int
     ): HudMessage {
-        val nextShort = next?.let { shortArrow(it) } ?: "◎"
+        val nextShort = next?.let { shortArrow(it) } ?: "◎도착"
         val title = if (displayOptions.oneLineSummary) {
             HudFormatter.truncateSafe("▲ ${roundedDist}m → $label → $nextShort")
         } else {
@@ -158,12 +158,12 @@ class TmapNavEngine(
         wp.customLabel.ifBlank { TmapRouteParser.turnLabel(wp.turnType) }
 
     private fun shortArrow(wp: NavWaypoint): String = when (wp.turnType) {
-        12 -> "↰"
-        13 -> "↱"
-        14 -> "↶"
-        201 -> "◎"
-        211 -> "∥"
-        else -> "↑"
+        12, 16, 17 -> "◀"
+        13, 18, 19 -> "▶"
+        14 -> "▼"
+        201 -> "◎도착"
+        211, 212, 213, 214, 215, 216, 217 -> "[횡단]"
+        else -> "▲"
     }
 
     companion object {

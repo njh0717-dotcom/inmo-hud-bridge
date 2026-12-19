@@ -83,3 +83,23 @@
 ### 알려진 한계
 - OSM 공용 타일 서버는 사용 정책상 대량·상업 이용이 제한됨(개인 사용 수준은 가능, UA/Referer 필수). 트래픽이 늘면 타일 제공업체 전환 필요.
 - 실기기에서 타일 표시는 CI로 검증 불가 → 설치 후 확인 필요.
+
+## v0.4.2 (INMO GO3 실착 테스트 반영: 기호 교체 + BigPicture 기본 OFF) 검수 — 2026-12-19
+정적 검수만 수행(컴파일·단위 테스트는 GitHub Actions).
+
+### 변경
+- **기호 매핑**(→, ◎ 유지): 직진/이동 ▲ · 우회전 ▶ · 좌회전 ◀ · 유턴 ▼ · 목적지 ◎도착 · [횡단] · [육교]/[지하]/[계단]/[승강기] · [버스]/[지하철] · [하차]/[탑승]/[환승]. 제거 대상 ↱ ↰ ↶ ↑ ↓ ⇄ ∥ ↕ ↗ ↘ ↖ ↙ 🚌 🚇.
+- 대상: HudFormatter(DIRECTION_RULES, extractSymbol → ▲▶◀▼◎), TmapRouteParser.turnLabel(시계방향 회전 16·17→◀, 18·19→▶, 출발 ▲), KakaoRouteParser(BUS/SUBWAY/WALKING 라벨, 도착 ◎도착), TmapNavEngine(한 줄 요약 끝 ◎도착, 도착 알림 제목 ◎도착, shortArrow ◀▶▼[횡단]◎도착), MainActivity 테스트 HUD(`▲ 50m → ▶ 우회전 → ◎도착`), 설정 화면 예시 문구.
+- 단위 테스트 갱신: HudFormatterTest, TmapNavEngineTest, KakaoRouteParserTest. 이모지 서로게이트 절단 테스트(😀)는 truncateSafe 검증용이라 유지.
+- **BigPicture 기본 OFF**: HudConfig 기본값·HudDisplayOptions 기본값 false, 설정 토글 문구에 "(폰 알림창용 · INMO 미표시)" 추가.
+- versionCode 6 / versionName 0.4.2, UA·Pages·README 표기 0.4.2.
+
+### 확인 OK
+- 소스·레이아웃·assets에서 제거 대상 기호/이모지 grep 결과 0건(테스트의 😀 제외).
+- 도착 테스트(`contains("도착")`)·좌/우회전 `contains` 단정은 새 라벨과 일치. Tmap 시작 메시지(oneLine=false)는 `◎ 목적지명`으로 "군산시청" 포함 단정 유지. Kakao 대중교통 요약("버스")은 summaryTokens의 prefix라 영향 없음.
+- extractSymbol에 ▲가 포함되어 한 줄 요약(▲ 시작) 알림도 2.5초 내 연속 발송은 디바운스되나, 엔진 쿨다운(최소 6초)이 더 길어 실사용 영향 없음. 서명키/Secrets 변경 없음, 민감 정보 없음.
+
+### 알려진 한계
+- 이미 설정을 저장한 기기(BigPicture를 켜 둔 경우)는 기본값 변경이 적용되지 않음 → 설정에서 직접 끄기 필요(덮어쓰기 설치 시 SharedPreferences 유지).
+- 외부 내비 알림(HudFormatter) 원문에 포함된 미지원 기호는 변환하지 않음(규칙에 매칭되는 방향어만 치환).
+- 실기기(INMO GO3) 표시는 CI로 검증 불가.

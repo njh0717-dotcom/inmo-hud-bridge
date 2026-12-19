@@ -49,7 +49,7 @@ class TmapNavEngineTest {
 
         val preTick = engine.onLocationUpdate(35.9676, 126.7360, nowMs = 10_000L)
         assertNotNull(preTick.hudMessage)
-        assertTrue(preTick.hudMessage!!.title.contains("↱ 우회전"))
+        assertTrue(preTick.hudMessage!!.title.contains("▶ 우회전"))
 
         val repeatPre = engine.onLocationUpdate(35.96762, 126.7360, nowMs = 12_000L)
         assertNull(repeatPre.hudMessage)
@@ -92,13 +92,13 @@ class TmapNavEngineTest {
         // After 9s cooldown expires (t=11_000ms) -> wp1 alert fires
         val afterCooldown = engine.onLocationUpdate(35.9681, 126.7360, nowMs = 11_000L)
         assertNotNull(afterCooldown.hudMessage)
-        assertTrue(afterCooldown.hudMessage!!.title.contains("↰ 좌회전"))
+        assertTrue(afterCooldown.hudMessage!!.title.contains("◀ 좌회전"))
     }
 
     @Test
     fun transitModeTriggersAt350m() {
         val waypoints = listOf(
-            NavWaypoint(0, 35.9700, 126.7360, 11, "시청 정류장", "버스 하차", "GP", "🚌 100번"),
+            NavWaypoint(0, 35.9700, 126.7360, 11, "시청 정류장", "버스 하차", "GP", "[버스] 100번"),
             NavWaypoint(1, 35.9720, 126.7360, 201, "목적지", "도착", "EP")
         )
         val transitRoute = TmapPedestrianRoute(

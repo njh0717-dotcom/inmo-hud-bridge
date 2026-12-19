@@ -21,7 +21,7 @@ class HudFormatterTest {
         val result = HudFormatter.format(raw)
         assertTrue(result is FormatResult.Ready)
         val msg = (result as FormatResult.Ready).message
-        assertEquals("80m 앞 ↱ 우회전", msg.title)
+        assertEquals("80m 앞 ▶ 우회전", msg.title)
         assertEquals("수송로 방면으로 이동", msg.body)
     }
 
@@ -43,9 +43,9 @@ class HudFormatterTest {
     @Test
     fun deduplicatesIdenticalAndRapidSameDirectionUpdates() {
         val dedup = HudDeduplicator(debounceMs = 2500L)
-        val first = HudMessage("↱ 100m 우회전", "수송로")
-        val rapidSameDir = HudMessage("↱ 90m 우회전", "수송로")
-        val differentDir = HudMessage("↰ 50m 좌회전", "월명로")
+        val first = HudMessage("▶ 100m 우회전", "수송로")
+        val rapidSameDir = HudMessage("▶ 90m 우회전", "수송로")
+        val differentDir = HudMessage("◀ 50m 좌회전", "월명로")
 
         assertTrue(dedup.shouldDispatch(first, 1000L))
         assertFalse(dedup.shouldDispatch(first, 5000L))

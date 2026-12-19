@@ -153,7 +153,7 @@
                 android:id="@+id/switchOneLineSummary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="한 줄 텍스트 경로 요약 (예: ▲ 40m → ↱ 우회전 → ◎)" />
+                android:text="한 줄 텍스트 경로 요약 (예: ▲ 40m → ▶ 우회전 → ◎도착)" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/switchDetailText"
@@ -165,7 +165,7 @@
                 android:id="@+id/switchBigPictureMap"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="주변 지도 이미지 첨부 (BigPictureStyle)" />
+                android:text="주변 지도 이미지 첨부 (BigPictureStyle) (폰 알림창용 · INMO 미표시)" />
 
             <TextView
                 android:id="@+id/tvModeProfileInfo"

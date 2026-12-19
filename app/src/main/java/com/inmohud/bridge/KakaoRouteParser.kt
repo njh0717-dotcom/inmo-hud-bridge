@@ -76,7 +76,7 @@ object KakaoRouteParser {
                 }
 
                 val guidance = sProps.optString("guidance").trim()
-                val label = HudFormatter.compactHudSymbol(guidance).ifBlank { "↑ 직진" }
+                val label = HudFormatter.compactHudSymbol(guidance).ifBlank { "▲ 직진" }
                 val turnType = inferTurnType(guidance)
                 waypoints.add(
                     NavWaypoint(
@@ -103,7 +103,7 @@ object KakaoRouteParser {
                     name = destinationName,
                     description = "목적지 도착",
                     pointType = "EP",
-                    customLabel = "◎ 도착"
+                    customLabel = "◎도착"
                 )
             )
         }
@@ -184,9 +184,9 @@ object KakaoRouteParser {
                 else -> "이동"
             }
             val label = when (stepType) {
-                "BUS" -> "🚌 $guidance"
-                "SUBWAY" -> "🚇 $guidance"
-                "WALKING" -> "↑ $guidance"
+                "BUS" -> "[버스] $guidance"
+                "SUBWAY" -> "[지하철] $guidance"
+                "WALKING" -> "▲ $guidance"
                 else -> guidance
             }.ifBlank { prefix }
 
@@ -220,7 +220,7 @@ object KakaoRouteParser {
                         name = destinationName,
                         description = "목적지 도착",
                         pointType = "EP",
-                        customLabel = "◎ 도착"
+                        customLabel = "◎도착"
                     )
                 )
             }

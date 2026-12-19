@@ -143,7 +143,7 @@ object HudConfig {
         prefs(context).edit().putBoolean(KEY_HUD_DETAIL_TEXT, enabled).apply()
     }
 
-    fun isBigPictureMapEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_HUD_BIG_PICTURE, true)
+    fun isBigPictureMapEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_HUD_BIG_PICTURE, false)
     fun setBigPictureMapEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_HUD_BIG_PICTURE, enabled).apply()
     }

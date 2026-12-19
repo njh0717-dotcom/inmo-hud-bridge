@@ -48,11 +48,28 @@ object TmapRouteParser {
         var totalDistance = 0
         var totalTime = 0
         val waypoints = mutableListOf<NavWaypoint>()
+        val routePath = mutableListOf<RoutePoint>()
 
         for (i in 0 until features.length()) {
             val feat = features.optJSONObject(i) ?: continue
             val geom = feat.optJSONObject("geometry") ?: continue
-            if (geom.optString("type") != "Point") continue
+            val geomType = geom.optString("type")
+
+            if (geomType == "LineString") {
+                val coords = geom.optJSONArray("coordinates") ?: continue
+                for (ci in 0 until coords.length()) {
+                    val pair = coords.optJSONArray(ci) ?: continue
+                    if (pair.length() < 2) continue
+                    val lon = pair.optDouble(0, Double.NaN)
+                    val lat = pair.optDouble(1, Double.NaN)
+                    if (!lat.isNaN() && !lon.isNaN()) {
+                        routePath.add(RoutePoint(lat, lon))
+                    }
+                }
+                continue
+            }
+
+            if (geomType != "Point") continue
 
             val coords = geom.optJSONArray("coordinates") ?: continue
             if (coords.length() < 2) continue
@@ -90,12 +107,19 @@ object TmapRouteParser {
             throw IllegalArgumentException("안내할 보행자 경유 지점을 찾지 못했습니다.")
         }
 
+        val finalPath = if (routePath.size >= 2) {
+            routePath
+        } else {
+            waypoints.map { RoutePoint(it.lat, it.lon) }
+        }
+
         return TmapPedestrianRoute(
             totalDistanceMeters = totalDistance,
             totalTimeSeconds = totalTime,
             destinationName = destinationName,
             waypoints = waypoints,
-            mode = RouteMode.TMAP_WALK
+            mode = RouteMode.TMAP_WALK,
+            routePath = finalPath
         )
     }
 

@@ -73,10 +73,8 @@ object KakaoApiClient {
         val conn = openGet(urlStr, restKey)
         return try {
             if (conn.responseCode !in 200..299) return null
-            conn.inputStream.use { MapBitmapDecoder.decode(it) }
+            conn.inputStream.use { MapBitmapDecoder.decodeSafely(it) }
         } catch (_: Exception) {
-            null
-        } catch (_: OutOfMemoryError) {
             null
         } finally {
             conn.disconnect()

@@ -5,31 +5,26 @@ import android.graphics.BitmapFactory
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 
-/** 정적 지도 응답을 메모리 안전하게 Bitmap으로 변환 (용량 상한 + 다운샘플 + RGB_565 + OOM 방어). */
 object MapBitmapDecoder {
     private const val MAX_BYTES = 4 * 1024 * 1024
     private const val MAX_DIMENSION = 1024
 
-    fun decode(input: InputStream): Bitmap? {
+    fun decodeSafely(inputStream: InputStream): Bitmap? {
         return try {
-            val out = ByteArrayOutputStream()
-            val buf = ByteArray(8 * 1024)
-            var total = 0
-            while (true) {
-                val n = input.read(buf)
-                if (n < 0) break
-                total += n
-                if (total > MAX_BYTES) return null
-                out.write(buf, 0, n)
-            }
-            val bytes = out.toByteArray()
+            val bytes = readBoundedBytes(inputStream, MAX_BYTES) ?: return null
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-            var sample = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > MAX_DIMENSION) sample *= 2
+
+            var sampleSize = 1
+            while ((bounds.outWidth / sampleSize) > MAX_DIMENSION ||
+                (bounds.outHeight / sampleSize) > MAX_DIMENSION
+            ) {
+                sampleSize *= 2
+            }
+
             val opts = BitmapFactory.Options().apply {
-                inSampleSize = sample
+                inSampleSize = sampleSize
                 inPreferredConfig = Bitmap.Config.RGB_565
             }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
@@ -38,5 +33,19 @@ object MapBitmapDecoder {
         } catch (_: Exception) {
             null
         }
+    }
+
+    private fun readBoundedBytes(inputStream: InputStream, maxBytes: Int): ByteArray? {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val read = inputStream.read(buffer)
+            if (read == -1) break
+            total += read
+            if (total > maxBytes) return null
+            out.write(buffer, 0, read)
+        }
+        return out.toByteArray()
     }
 }

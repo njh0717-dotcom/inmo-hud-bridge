@@ -3,11 +3,54 @@ package com.inmohud.bridge
 import android.content.Context
 import android.content.SharedPreferences
 
-enum class RouteMode(val id: String, val label: String) {
-    TMAP_WALK("tmap_walk", "TMAP 도보"),
-    KAKAO_WALK("kakao_walk", "카카오맵 도보"),
-    KAKAO_BIKE("kakao_bike", "카카오맵 자전거"),
-    KAKAO_TRANSIT("kakao_transit", "카카오맵 대중교통");
+data class ModeNavProfile(
+    val preAlertMeters: Double,
+    val nowAlertMeters: Double,
+    val passMeters: Double,
+    val intersectionCooldownMs: Long
+)
+
+enum class RouteMode(val id: String, val label: String, val navProfile: ModeNavProfile) {
+    TMAP_WALK(
+        id = "tmap_walk",
+        label = "TMAP 도보",
+        navProfile = ModeNavProfile(
+            preAlertMeters = 60.0,
+            nowAlertMeters = 22.0,
+            passMeters = 16.0,
+            intersectionCooldownMs = 6_000L
+        )
+    ),
+    KAKAO_WALK(
+        id = "kakao_walk",
+        label = "카카오맵 도보",
+        navProfile = ModeNavProfile(
+            preAlertMeters = 60.0,
+            nowAlertMeters = 22.0,
+            passMeters = 16.0,
+            intersectionCooldownMs = 6_000L
+        )
+    ),
+    KAKAO_BIKE(
+        id = "kakao_bike",
+        label = "카카오맵 자전거",
+        navProfile = ModeNavProfile(
+            preAlertMeters = 140.0,
+            nowAlertMeters = 45.0,
+            passMeters = 28.0,
+            intersectionCooldownMs = 9_000L
+        )
+    ),
+    KAKAO_TRANSIT(
+        id = "kakao_transit",
+        label = "카카오맵 대중교통",
+        navProfile = ModeNavProfile(
+            preAlertMeters = 350.0,
+            nowAlertMeters = 130.0,
+            passMeters = 48.0,
+            intersectionCooldownMs = 15_000L
+        )
+    );
 
     val usesKakao: Boolean
         get() = this != TMAP_WALK

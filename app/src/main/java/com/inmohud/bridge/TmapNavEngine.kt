@@ -16,19 +16,20 @@ data class HudDisplayOptions(
 data class NavTickOutput(
     val hudMessage: HudMessage?,
     val statusText: String,
-    val arrived: Boolean
+    val arrived: Boolean,
+    val activeWaypointIndex: Int = 0
 )
 
 class TmapNavEngine(
     private val route: TmapPedestrianRoute,
     private val displayOptions: HudDisplayOptions = HudDisplayOptions(),
-    private val preAlertMeters: Double = 60.0,
-    private val nowAlertMeters: Double = 22.0,
-    private val passMeters: Double = 16.0
+    private val profile: ModeNavProfile = route.mode.navProfile
 ) {
     private var currentIndex: Int = 0
     private var preAlertSentForIndex: Int = -1
     private var nowAlertSentForIndex: Int = -1
+    private var lastAlertWaypointIndex: Int = -1
+    private var lastAlertSentAtMs: Long = Long.MIN_VALUE
     private var finished: Boolean = false
 
     fun buildStartMessage(): HudMessage {
@@ -58,25 +59,32 @@ class TmapNavEngine(
     }
 
     @Synchronized
-    fun onLocationUpdate(lat: Double, lon: Double): NavTickOutput {
+    fun onLocationUpdate(
+        lat: Double,
+        lon: Double,
+        nowMs: Long = System.currentTimeMillis()
+    ): NavTickOutput {
         if (finished || currentIndex >= route.waypoints.size) {
-            return NavTickOutput(null, "목적지 도착 완료", true)
+            return NavTickOutput(null, "목적지 도착 완료", true, route.waypoints.lastIndex.coerceAtLeast(0))
         }
 
         val target = route.waypoints[currentIndex]
         val dist = haversineMeters(lat, lon, target.lat, target.lon)
         val isFinal = currentIndex == route.waypoints.lastIndex || target.pointType == "EP" || target.turnType == 201
 
-        if (isFinal && dist <= nowAlertMeters) {
+        // 도착 알림은 쿨다운과 무관하게 항상 즉시 발송
+        if (isFinal && dist <= profile.nowAlertMeters) {
             finished = true
+            lastAlertSentAtMs = nowMs
+            lastAlertWaypointIndex = currentIndex
             val msg = HudMessage(
                 title = "◎ 목적지 도착",
                 body = if (displayOptions.detailText) HudFormatter.truncateSafe(route.destinationName) else ""
             )
-            return NavTickOutput(msg, "도착: ${route.destinationName}", true)
+            return NavTickOutput(msg, "도착: ${route.destinationName}", true, currentIndex)
         }
 
-        if (!isFinal && dist <= passMeters) {
+        if (!isFinal && dist <= profile.passMeters) {
             currentIndex += 1
         }
 
@@ -88,19 +96,45 @@ class TmapNavEngine(
 
         val status = "다음(${currentIndex + 1}/${route.waypoints.size}): $label ${formatMeters(activeDist.roundToInt())} · ${HudFormatter.truncateSafe(detail, 24)}"
 
-        if (activeDist <= nowAlertMeters && nowAlertSentForIndex != currentIndex) {
+        val inIntersectionCooldown =
+            lastAlertWaypointIndex != -1 &&
+                lastAlertWaypointIndex != currentIndex &&
+                lastAlertSentAtMs != Long.MIN_VALUE &&
+                (nowMs - lastAlertSentAtMs) < profile.intersectionCooldownMs
+
+        if (activeDist <= profile.nowAlertMeters && nowAlertSentForIndex != currentIndex) {
+            if (inIntersectionCooldown) {
+                return NavTickOutput(null, status, false, currentIndex)
+            }
             nowAlertSentForIndex = currentIndex
             preAlertSentForIndex = currentIndex
-            return NavTickOutput(buildStepMessage(label, "지금", detail, next, activeDist.roundToInt()), status, false)
+            lastAlertWaypointIndex = currentIndex
+            lastAlertSentAtMs = nowMs
+            return NavTickOutput(
+                buildStepMessage(label, "지금", detail, next, activeDist.roundToInt()),
+                status,
+                false,
+                currentIndex
+            )
         }
 
-        if (activeDist <= preAlertMeters && preAlertSentForIndex != currentIndex) {
+        if (activeDist <= profile.preAlertMeters && preAlertSentForIndex != currentIndex) {
+            if (inIntersectionCooldown) {
+                return NavTickOutput(null, status, false, currentIndex)
+            }
             preAlertSentForIndex = currentIndex
+            lastAlertWaypointIndex = currentIndex
+            lastAlertSentAtMs = nowMs
             val rounded = ((activeDist / 10.0).roundToInt() * 10).coerceAtLeast(10)
-            return NavTickOutput(buildStepMessage(label, "${rounded}m 앞", detail, next, rounded), status, false)
+            return NavTickOutput(
+                buildStepMessage(label, "${rounded}m 앞", detail, next, rounded),
+                status,
+                false,
+                currentIndex
+            )
         }
 
-        return NavTickOutput(null, status, false)
+        return NavTickOutput(null, status, false, currentIndex)
     }
 
     private fun buildStepMessage(

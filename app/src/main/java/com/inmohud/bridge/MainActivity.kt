@@ -1,42 +1,38 @@
 package com.inmohud.bridge
 
 import android.Manifest
-import android.content.ClipData
-import android.content.ClipboardManager
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Location
+import android.location.LocationListener
 import android.location.LocationManager
-import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.inmohud.bridge.databinding.ActivityMainBinding
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.concurrent.Executors
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity(), LocationListener {
 
     private lateinit var binding: ActivityMainBinding
     private val ioExecutor = Executors.newSingleThreadExecutor()
     private var selectedPoi: TmapPoi? = null
-
-    private val permissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { refreshStatus() }
-
-    private val logListener: () -> Unit = {
-        runOnUiThread {
-            if (!isDestroyed && !isFinishing) {
-                binding.tvInspectorLog.text = InspectorLogStore.dumpText()
-            }
-        }
-    }
+    private var mapLoaded = false
+    private var previewLocationManager: LocationManager? = null
 
     private val navStatusListener: (String) -> Unit = { status ->
         runOnUiThread {
@@ -46,67 +42,141 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val navLocationListener: (NavLiveUpdate) -> Unit = { update ->
+        runOnUiThread {
+            if (!isDestroyed && !isFinishing && mapLoaded) {
+                evalMapJs("window.updateUserLocation(${update.lat}, ${update.lon}, false);")
+                val route = TmapNavSession.activeRoute
+                val wp = route?.waypoints?.getOrNull(update.activeWaypointIndex)
+                if (wp != null) {
+                    val label = JSONObject.quote(wp.customLabel.ifBlank { TmapRouteParser.turnLabel(wp.turnType) })
+                    evalMapJs("window.highlightWaypoint(${wp.lat}, ${wp.lon}, $label);")
+                }
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        // Android 15(targetSdk 35): edge-to-edge 강제 → 시스템 바 인셋만큼 패딩 추가
-        val basePad = binding.root.paddingLeft
-        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
-            val bars = insets.getInsets(
-                androidx.core.view.WindowInsetsCompat.Type.systemBars() or
-                    androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+        applyEdgeToEdgeInsets()
+        HudNotificationPublisher.ensureChannel(this)
+        setupMapWebView()
+        setupControls()
+    }
+
+    private fun applyEdgeToEdgeInsets() {
+        val topBasePadding = binding.topBarContainer.paddingTop
+        val bottomBasePadding = binding.bottomPanel.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(binding.rootMain) { _, insets ->
+            val sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            binding.topBarContainer.setPadding(
+                binding.topBarContainer.paddingLeft,
+                topBasePadding + sysBars.top,
+                binding.topBarContainer.paddingRight,
+                binding.topBarContainer.paddingBottom
             )
-            v.setPadding(basePad + bars.left, basePad + bars.top, basePad + bars.right, basePad + bars.bottom)
+            binding.bottomPanel.setPadding(
+                binding.bottomPanel.paddingLeft,
+                binding.bottomPanel.paddingTop,
+                binding.bottomPanel.paddingRight,
+                bottomBasePadding + sysBars.bottom
+            )
             insets
         }
+    }
 
-        HudNotificationPublisher.ensureChannel(this)
-        setupControls()
-        refreshStatus()
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun setupMapWebView() {
+        val webView = binding.mapWebView
+        webView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            cacheMode = WebSettings.LOAD_DEFAULT
+            userAgentString = "InmoHudBridge/0.4 (Android)"
+        }
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                // 지도 저작권 링크 등이 WebView 안에서 열려 지도 화면이 사라지는 것을 방지
+                val uri = request?.url ?: return true
+                if (uri.scheme == "https" || uri.scheme == "http") {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, uri))
+                    } catch (_: Exception) {
+                    }
+                }
+                return true
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                mapLoaded = true
+                syncMapWithCurrentState()
+            }
+        }
+        webView.loadUrl("file:///android_asset/map.html")
     }
 
     override fun onResume() {
         super.onResume()
-        refreshStatus()
-        InspectorLogStore.addListener(logListener)
+        syncModeSelection()
         TmapNavSession.addListener(navStatusListener)
-        binding.tvInspectorLog.text = InspectorLogStore.dumpText()
+        TmapNavSession.addLocationListener(navLocationListener)
         binding.tvNavState.text = TmapNavSession.latestStatus
+        binding.mapWebView.onResume()
+        startPreviewLocationUpdates()
+        if (mapLoaded) {
+            syncMapWithCurrentState()
+        }
     }
 
     override fun onPause() {
-        InspectorLogStore.removeListener(logListener)
+        binding.mapWebView.onPause()
+        stopPreviewLocationUpdates()
         TmapNavSession.removeListener(navStatusListener)
+        TmapNavSession.removeLocationListener(navLocationListener)
         super.onPause()
     }
 
     override fun onDestroy() {
         ioExecutor.shutdownNow()
+        mapLoaded = false
+        binding.mapWebView.apply {
+            stopLoading()
+            (parent as? android.view.ViewGroup)?.removeView(this)
+            destroy()
+        }
         super.onDestroy()
     }
 
-    private fun setupControls() {
-        binding.etTmapKey.setText(HudConfig.getTmapAppKey(this))
-        binding.etKakaoKey.setText(HudConfig.getKakaoRestKey(this))
-
-        binding.btnSaveTmapKey.setOnClickListener {
-            HudConfig.setTmapAppKey(this, binding.etTmapKey.text.toString())
-            Toast.makeText(this, "TMAP App Key를 저장했습니다.", Toast.LENGTH_SHORT).show()
+    private fun syncMapWithCurrentState() {
+        val loc = getBestLastKnownLocation()
+        if (loc != null) {
+            evalMapJs("window.updateUserLocation(${loc.latitude}, ${loc.longitude}, false);")
         }
-
-        binding.btnSaveKakaoKey.setOnClickListener {
-            HudConfig.setKakaoRestKey(this, binding.etKakaoKey.text.toString())
-            Toast.makeText(this, "카카오 REST API Key를 저장했습니다.", Toast.LENGTH_SHORT).show()
+        val activeRoute = TmapNavSession.activeRoute
+        if (activeRoute != null) {
+            renderRouteOnMap(activeRoute)
+        } else {
+            val poi = selectedPoi
+            if (poi != null) {
+                evalMapJs("window.setDestinationPin(${poi.lat}, ${poi.lon}, ${JSONObject.quote(poi.name)});")
+            }
         }
+    }
 
+    private fun syncModeSelection() {
         when (HudConfig.getRouteMode(this)) {
             RouteMode.TMAP_WALK -> binding.rbTmapWalk.isChecked = true
             RouteMode.KAKAO_WALK -> binding.rbKakaoWalk.isChecked = true
             RouteMode.KAKAO_BIKE -> binding.rbKakaoBike.isChecked = true
             RouteMode.KAKAO_TRANSIT -> binding.rbKakaoTransit.isChecked = true
         }
+    }
+
+    private fun setupControls() {
+        syncModeSelection()
         binding.rgMode.setOnCheckedChangeListener { _, checkedId ->
             val mode = when (checkedId) {
                 R.id.rbKakaoWalk -> RouteMode.KAKAO_WALK
@@ -117,40 +187,17 @@ class MainActivity : AppCompatActivity() {
             HudConfig.setRouteMode(this, mode)
         }
 
-        binding.switchOneLineSummary.isChecked = HudConfig.isOneLineSummaryEnabled(this)
-        binding.switchOneLineSummary.setOnCheckedChangeListener { _, checked ->
-            HudConfig.setOneLineSummaryEnabled(this, checked)
+        binding.btnOpenSettings.setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
         }
 
-        binding.switchDetailText.isChecked = HudConfig.isDetailTextEnabled(this)
-        binding.switchDetailText.setOnCheckedChangeListener { _, checked ->
-            HudConfig.setDetailTextEnabled(this, checked)
-        }
-
-        binding.switchBigPictureMap.isChecked = HudConfig.isBigPictureMapEnabled(this)
-        binding.switchBigPictureMap.setOnCheckedChangeListener { _, checked ->
-            HudConfig.setBigPictureMapEnabled(this, checked)
-        }
-
-        binding.btnLocationPermission.setOnClickListener {
-            permissionLauncher.launch(
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
-                )
-            )
-        }
-
-        binding.btnPostPermission.setOnClickListener {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                permissionLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+        binding.etSearchQuery.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                performPoiSearch()
+                true
             } else {
-                Toast.makeText(this, "Android 12 이하에서는 별도 권한이 필요하지 않습니다.", Toast.LENGTH_SHORT).show()
+                false
             }
-        }
-
-        binding.btnNotificationAccess.setOnClickListener {
-            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
 
         binding.btnSearchPoi.setOnClickListener { performPoiSearch() }
@@ -161,34 +208,18 @@ class MainActivity : AppCompatActivity() {
                 action = TmapNavigationService.ACTION_STOP
             }
             startService(stopIntent)
+            evalMapJs("window.clearRouteOverlay();")
         }
 
         binding.btnTestHud.setOnClickListener { sendTestHud() }
 
-        binding.switchBridgeEnabled.isChecked = HudConfig.isBridgeEnabled(this)
-        binding.switchBridgeEnabled.setOnCheckedChangeListener { _, isChecked ->
-            HudConfig.setBridgeEnabled(this, isChecked)
+        binding.btnCenterMe.setOnClickListener {
+            val loc = getBestLastKnownLocation()
+            if (loc != null) {
+                evalMapJs("window.updateUserLocation(${loc.latitude}, ${loc.longitude}, true);")
+            }
+            evalMapJs("window.recenterOnUser();")
         }
-
-        binding.cbOsmAnd.isChecked = HudConfig.isOsmAndEnabled(this)
-        binding.cbOsmAnd.setOnCheckedChangeListener { _, checked -> HudConfig.setOsmAndEnabled(this, checked) }
-
-        binding.cbNaverMap.isChecked = HudConfig.isNaverEnabled(this)
-        binding.cbNaverMap.setOnCheckedChangeListener { _, checked -> HudConfig.setNaverEnabled(this, checked) }
-
-        binding.cbKakaoMap.isChecked = HudConfig.isKakaoEnabled(this)
-        binding.cbKakaoMap.setOnCheckedChangeListener { _, checked -> HudConfig.setKakaoEnabled(this, checked) }
-
-        binding.cbTmap.isChecked = HudConfig.isTmapEnabled(this)
-        binding.cbTmap.setOnCheckedChangeListener { _, checked -> HudConfig.setTmapEnabled(this, checked) }
-
-        binding.btnCopyLog.setOnClickListener {
-            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            clipboard.setPrimaryClip(ClipData.newPlainText("InmoHudLogs", InspectorLogStore.dumpText()))
-            Toast.makeText(this, "로그를 클립보드에 복사했습니다.", Toast.LENGTH_SHORT).show()
-        }
-
-        binding.btnClearLog.setOnClickListener { InspectorLogStore.clear() }
     }
 
     private fun sendTestHud() {
@@ -206,7 +237,7 @@ class MainActivity : AppCompatActivity() {
         val lon = loc?.longitude ?: 126.7366
 
         ioExecutor.execute {
-            val bitmap = if (useMap) { try {
+            val bitmap = if (useMap) {
                 val kakaoKey = HudConfig.getKakaoRestKey(this)
                 val tmapKey = HudConfig.getTmapAppKey(this)
                 when {
@@ -215,14 +246,14 @@ class MainActivity : AppCompatActivity() {
                     kakaoKey.isNotBlank() -> KakaoApiClient.fetchStaticMapBitmap(kakaoKey, lat, lon)
                     else -> null
                 }
-            } catch (_: Throwable) { null } } else {
+            } else {
                 null
             }
 
             val sent = HudNotificationPublisher.publish(this, sample, bitmap)
             runOnUiThread {
                 val mapTag = if (bitmap != null) " (지도 포함)" else ""
-                val msg = if (sent) "테스트 HUD 알림을 전송했습니다$mapTag." else "알림 권한을 먼저 허용해 주세요."
+                val msg = if (sent) "테스트 HUD 알림을 전송했습니다$mapTag." else "설정에서 알림 권한을 먼저 허용해 주세요."
                 Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
             }
         }
@@ -240,11 +271,11 @@ class MainActivity : AppCompatActivity() {
         val kakaoKey = HudConfig.getKakaoRestKey(this)
         val useKakaoSearch = mode.usesKakao && kakaoKey.isNotBlank()
         if (mode.usesKakao && kakaoKey.isBlank()) {
-            Toast.makeText(this, "카카오 REST API Key를 먼저 입력하고 저장해 주세요.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "우측 상단 ⚙ 설정에서 카카오 REST API Key를 먼저 저장해 주세요.", Toast.LENGTH_LONG).show()
             return
         }
         if (!mode.usesKakao && tmapKey.isBlank()) {
-            Toast.makeText(this, "TMAP App Key를 먼저 입력하고 저장해 주세요.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "우측 상단 ⚙ 설정에서 TMAP App Key를 먼저 저장해 주세요.", Toast.LENGTH_LONG).show()
             return
         }
 
@@ -275,18 +306,23 @@ class MainActivity : AppCompatActivity() {
     private fun renderPoiResults(pois: List<TmapPoi>) {
         binding.layoutPoiResults.removeAllViews()
         if (pois.isEmpty()) {
+            binding.scrollPoiResults.visibility = View.GONE
             binding.tvNavState.text = "검색 결과가 없습니다."
             return
         }
+        binding.scrollPoiResults.visibility = View.VISIBLE
         binding.tvNavState.text = "검색 결과 ${pois.size}건 — 목적지를 선택하세요."
         pois.forEach { poi ->
             val btn = Button(this).apply {
                 text = "${poi.name}\n${poi.address}"
                 isAllCaps = false
+                textSize = 12f
                 setOnClickListener {
                     selectedPoi = poi
-                    binding.tvNavState.text = "선택됨: ${poi.name} (${poi.address})\n'HUD 안내 시작'을 누르세요."
+                    binding.scrollPoiResults.visibility = View.GONE
                     binding.layoutPoiResults.removeAllViews()
+                    binding.tvNavState.text = "선택됨: ${poi.name} (${poi.address})\n'HUD 시작'을 누르세요."
+                    evalMapJs("window.setDestinationPin(${poi.lat}, ${poi.lon}, ${JSONObject.quote(poi.name)});")
                 }
             }
             binding.layoutPoiResults.addView(btn)
@@ -301,23 +337,23 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (!hasLocationPermission()) {
-            Toast.makeText(this, "위치 권한을 먼저 허용해 주세요.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "우측 상단 ⚙ 설정에서 위치 권한을 먼저 허용해 주세요.", Toast.LENGTH_LONG).show()
             return
         }
         val currentLoc = getBestLastKnownLocation()
         if (currentLoc == null) {
-            Toast.makeText(this, "현재 GPS 위치를 가져올 수 없습니다. GPS를 확인해 주세요.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "현재 GPS 위치를 가져올 수 없습니다. 야외나 창가에서 GPS를 확인해 주세요.", Toast.LENGTH_LONG).show()
             return
         }
 
         val tmapKey = HudConfig.getTmapAppKey(this)
         val kakaoKey = HudConfig.getKakaoRestKey(this)
         if (mode.usesKakao && kakaoKey.isBlank()) {
-            Toast.makeText(this, "카카오 REST API Key를 먼저 저장해 주세요.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "⚙ 설정에서 카카오 REST API Key를 먼저 저장해 주세요.", Toast.LENGTH_SHORT).show()
             return
         }
         if (!mode.usesKakao && tmapKey.isBlank()) {
-            Toast.makeText(this, "TMAP App Key를 먼저 저장해 주세요.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "⚙ 설정에서 TMAP App Key를 먼저 저장해 주세요.", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -347,6 +383,7 @@ class MainActivity : AppCompatActivity() {
                 TmapNavSession.activeRoute = route
                 runOnUiThread {
                     if (!isDestroyed && !isFinishing) {
+                        renderRouteOnMap(route)
                         val intent = Intent(this, TmapNavigationService::class.java).apply {
                             action = TmapNavigationService.ACTION_START
                         }
@@ -363,6 +400,67 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
+
+    private fun renderRouteOnMap(route: TmapPedestrianRoute) {
+        if (!mapLoaded) return
+        val pathArr = JSONArray()
+        route.routePath.forEach { pt ->
+            pathArr.put(JSONArray().apply {
+                put(pt.lat)
+                put(pt.lon)
+            })
+        }
+        val wpArr = JSONArray()
+        route.waypoints.forEach { wp ->
+            wpArr.put(JSONObject().apply {
+                put("lat", wp.lat)
+                put("lon", wp.lon)
+                put("label", wp.customLabel.ifBlank { TmapRouteParser.turnLabel(wp.turnType) })
+            })
+        }
+        val destQuoted = JSONObject.quote(route.destinationName)
+        evalMapJs("window.setRouteOverlay($pathArr, $wpArr, $destQuoted);")
+    }
+
+    private fun evalMapJs(script: String) {
+        if (!mapLoaded || isDestroyed || isFinishing) return
+        binding.mapWebView.evaluateJavascript(script, null)
+    }
+
+    private fun startPreviewLocationUpdates() {
+        if (!hasLocationPermission()) return
+        val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        previewLocationManager = lm
+        try {
+            if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 3000L, 4f, this)
+            }
+            if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000L, 8f, this)
+            }
+        } catch (_: SecurityException) {
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun stopPreviewLocationUpdates() {
+        try {
+            previewLocationManager?.removeUpdates(this)
+        } catch (_: Exception) {
+        }
+    }
+
+    override fun onLocationChanged(location: Location) {
+        evalMapJs("window.updateUserLocation(${location.latitude}, ${location.longitude}, false);")
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+
+    // API 26~29에서는 아래 두 콜백이 추상 메서드라 미구현 시 AbstractMethodError 위험
+    override fun onProviderEnabled(provider: String) {}
+
+    override fun onProviderDisabled(provider: String) {}
 
     private fun hasLocationPermission(): Boolean {
         val hasFine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -381,22 +479,5 @@ class MainActivity : AppCompatActivity() {
                 null
             }
         }.maxByOrNull { it.time }
-    }
-
-    private fun refreshStatus() {
-        val hasLoc = hasLocationPermission()
-        val hasPost = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        } else {
-            true
-        }
-        val listenerEnabled = NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
-
-        binding.tvStatus.text = buildString {
-            append("• 위치 권한(필수): ${if (hasLoc) "허용됨" else "미허용"}\n")
-            append("• 알림 게시(HUD 필수): ${if (hasPost) "허용됨" else "미허용"}\n")
-            append("• 알림 접근(OsmAnd 보조): ${if (listenerEnabled) "허용됨" else "미허용"}\n")
-            append("• INMO Global에서 'INMO HUD Bridge'만 ON으로 켜 주세요.")
-        }
     }
 }

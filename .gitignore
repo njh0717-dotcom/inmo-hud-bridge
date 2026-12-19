@@ -17,3 +17,4 @@
 *.pem
 secrets/
 app/fixed-signing.*
+*.pw

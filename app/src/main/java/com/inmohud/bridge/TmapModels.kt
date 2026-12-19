@@ -7,6 +7,11 @@ data class TmapPoi(
     val lon: Double
 )
 
+data class RoutePoint(
+    val lat: Double,
+    val lon: Double
+)
+
 data class NavWaypoint(
     val index: Int,
     val lat: Double,
@@ -24,5 +29,6 @@ data class TmapPedestrianRoute(
     val destinationName: String,
     val waypoints: List<NavWaypoint>,
     val mode: RouteMode = RouteMode.TMAP_WALK,
-    val summaryLine: String = ""
+    val summaryLine: String = "",
+    val routePath: List<RoutePoint> = emptyList()
 )

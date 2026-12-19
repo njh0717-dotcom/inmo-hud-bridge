@@ -2,4 +2,5 @@
 <resources>
     <string name="app_name">INMO HUD Bridge</string>
     <string name="listener_label">INMO HUD 길안내 알림 브리지</string>
+    <string name="settings_title">설정 · API 키 · HUD 옵션</string>
 </resources>

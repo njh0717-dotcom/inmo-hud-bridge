@@ -15,19 +15,35 @@ import android.os.IBinder
 import androidx.core.content.ContextCompat
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+
+data class NavLiveUpdate(
+    val lat: Double,
+    val lon: Double,
+    val activeWaypointIndex: Int
+)
 
 object TmapNavSession {
     @Volatile
     var activeRoute: TmapPedestrianRoute? = null
 
     @Volatile
-    var latestStatus: String = "안내 대기 중 (목적지를 검색해 선택하세요)"
+    var latestStatus: String = "안내 대기 중 — 위에서 목적지를 검색하세요"
+
+    @Volatile
+    var latestLocation: NavLiveUpdate? = null
 
     private val listeners = CopyOnWriteArrayList<(String) -> Unit>()
+    private val locationListeners = CopyOnWriteArrayList<(NavLiveUpdate) -> Unit>()
 
     fun updateStatus(text: String) {
         latestStatus = text
         listeners.forEach { it.invoke(text) }
+    }
+
+    fun updateLocation(update: NavLiveUpdate) {
+        latestLocation = update
+        locationListeners.forEach { it.invoke(update) }
     }
 
     fun addListener(listener: (String) -> Unit) {
@@ -36,6 +52,14 @@ object TmapNavSession {
 
     fun removeListener(listener: (String) -> Unit) {
         listeners.remove(listener)
+    }
+
+    fun addLocationListener(listener: (NavLiveUpdate) -> Unit) {
+        locationListeners.add(listener)
+    }
+
+    fun removeLocationListener(listener: (NavLiveUpdate) -> Unit) {
+        locationListeners.remove(listener)
     }
 }
 
@@ -85,13 +109,16 @@ class TmapNavigationService : Service(), LocationListener {
             detailText = HudConfig.isDetailTextEnabled(this),
             bigPictureMap = HudConfig.isBigPictureMapEnabled(this)
         )
-        val navEngine = TmapNavEngine(route, displayOptions = options)
+        val navEngine = TmapNavEngine(route, displayOptions = options, profile = route.mode.navProfile)
         engine = navEngine
 
         val startMsg = navEngine.buildStartMessage()
         val firstWp = route.waypoints.firstOrNull()
         dispatchHudWithOptionalMap(startMsg, firstWp?.lat, firstWp?.lon, options.bigPictureMap)
-        InspectorLogStore.appendSimple("${route.mode.label} 시작 -> ${startMsg.combined}")
+        val profile = route.mode.navProfile
+        InspectorLogStore.appendSimple(
+            "${route.mode.label} 시작 (${profile.preAlertMeters.toInt()}m/${profile.nowAlertMeters.toInt()}m, 쿨다운 ${profile.intersectionCooldownMs / 1000}초) -> ${startMsg.combined}"
+        )
         TmapNavSession.updateStatus("안내 중(${route.mode.label}): ${route.destinationName} (${TmapNavEngine.formatMeters(route.totalDistanceMeters)})")
 
         startLocationTracking()
@@ -122,8 +149,9 @@ class TmapNavigationService : Service(), LocationListener {
 
     override fun onLocationChanged(location: Location) {
         val currentEngine = engine ?: return
-        val tick = currentEngine.onLocationUpdate(location.latitude, location.longitude)
+        val tick = currentEngine.onLocationUpdate(location.latitude, location.longitude, System.currentTimeMillis())
         TmapNavSession.updateStatus(tick.statusText)
+        TmapNavSession.updateLocation(NavLiveUpdate(location.latitude, location.longitude, tick.activeWaypointIndex))
 
         if (tick.hudMessage != null) {
             val useMap = HudConfig.isBigPictureMapEnabled(this)
@@ -142,25 +170,31 @@ class TmapNavigationService : Service(), LocationListener {
         lon: Double?,
         includeMap: Boolean
     ) {
-        if (!includeMap || lat == null || lon == null) {
+        if (!includeMap || lat == null || lon == null || mapExecutor.isShutdown) {
             HudNotificationPublisher.publish(this, message, null)
             return
         }
 
-        try { mapExecutor.execute {
-            val kakaoKey = HudConfig.getKakaoRestKey(this)
-            val tmapKey = HudConfig.getTmapAppKey(this)
-            val bitmap = try { when {
-                activeMode.usesKakao && kakaoKey.isNotBlank() ->
-                    KakaoApiClient.fetchStaticMapBitmap(kakaoKey, lat, lon)
-                tmapKey.isNotBlank() ->
-                    TmapApiClient.fetchStaticMapBitmap(tmapKey, lat, lon)
-                kakaoKey.isNotBlank() ->
-                    KakaoApiClient.fetchStaticMapBitmap(kakaoKey, lat, lon)
-                else -> null
-            } } catch (_: Throwable) { null }
-            if (!mapExecutor.isShutdown) HudNotificationPublisher.publish(this, message, bitmap)
-        } } catch (_: java.util.concurrent.RejectedExecutionException) {
+        try {
+            mapExecutor.execute {
+                val bitmap = try {
+                    val kakaoKey = HudConfig.getKakaoRestKey(this)
+                    val tmapKey = HudConfig.getTmapAppKey(this)
+                    when {
+                        activeMode.usesKakao && kakaoKey.isNotBlank() ->
+                            KakaoApiClient.fetchStaticMapBitmap(kakaoKey, lat, lon)
+                        tmapKey.isNotBlank() ->
+                            TmapApiClient.fetchStaticMapBitmap(tmapKey, lat, lon)
+                        kakaoKey.isNotBlank() ->
+                            KakaoApiClient.fetchStaticMapBitmap(kakaoKey, lat, lon)
+                        else -> null
+                    }
+                } catch (_: Exception) {
+                    null
+                }
+                HudNotificationPublisher.publish(this, message, bitmap)
+            }
+        } catch (_: RejectedExecutionException) {
             HudNotificationPublisher.publish(this, message, null)
         }
     }
@@ -173,6 +207,11 @@ class TmapNavigationService : Service(), LocationListener {
 
     @Deprecated("Deprecated in Java")
     override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+
+    // API 26~29에서는 아래 두 콜백이 추상 메서드라 미구현 시 AbstractMethodError 위험
+    override fun onProviderEnabled(provider: String) {}
+
+    override fun onProviderDisabled(provider: String) {}
 
     private fun stopNavigation(reason: String) {
         try {

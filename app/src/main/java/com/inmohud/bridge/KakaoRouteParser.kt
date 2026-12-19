@@ -41,6 +41,7 @@ object KakaoRouteParser {
             ?: throw IllegalArgumentException("카카오맵 응답에 legs가 없습니다.")
 
         val waypoints = mutableListOf<NavWaypoint>()
+        val routePath = mutableListOf<RoutePoint>()
         var lastLat = Double.NaN
         var lastLon = Double.NaN
 
@@ -50,11 +51,29 @@ object KakaoRouteParser {
             for (si in 0 until steps.length()) {
                 val step = steps.optJSONObject(si) ?: continue
                 val sProps = step.optJSONObject("properties") ?: continue
+
+                val points = step.optJSONObject("path")?.optJSONArray("points")
+                if (points != null) {
+                    for (pi in 0 until points.length()) {
+                        val pt = points.optJSONArray(pi) ?: continue
+                        if (pt.length() < 2) continue
+                        val pLon = pt.optDouble(0, Double.NaN)
+                        val pLat = pt.optDouble(1, Double.NaN)
+                        if (!pLat.isNaN() && !pLon.isNaN()) {
+                            routePath.add(RoutePoint(pLat, pLon))
+                            lastLat = pLat
+                            lastLon = pLon
+                        }
+                    }
+                }
+
                 val lat = sProps.optDouble("y", Double.NaN)
                 val lon = sProps.optDouble("x", Double.NaN)
                 if (lat.isNaN() || lon.isNaN()) continue
-                lastLat = lat
-                lastLon = lon
+                if (lastLat.isNaN() || lastLon.isNaN()) {
+                    lastLat = lat
+                    lastLon = lon
+                }
 
                 val guidance = sProps.optString("guidance").trim()
                 val label = HudFormatter.compactHudSymbol(guidance).ifBlank { "↑ 직진" }
@@ -93,12 +112,19 @@ object KakaoRouteParser {
             throw IllegalArgumentException("안내할 카카오맵 경로 단계가 없습니다.")
         }
 
+        val finalPath = if (routePath.size >= 2) {
+            routePath
+        } else {
+            waypoints.map { RoutePoint(it.lat, it.lon) }
+        }
+
         return TmapPedestrianRoute(
             totalDistanceMeters = totalDistance,
             totalTimeSeconds = totalTime,
             destinationName = destinationName,
             waypoints = waypoints,
-            mode = mode
+            mode = mode,
+            routePath = finalPath
         )
     }
 
@@ -125,6 +151,7 @@ object KakaoRouteParser {
             ?: throw IllegalArgumentException("대중교통 steps가 없습니다.")
 
         val waypoints = mutableListOf<NavWaypoint>()
+        val routePath = mutableListOf<RoutePoint>()
         val summaryTokens = mutableListOf<String>()
 
         for (i in 0 until steps.length()) {
@@ -134,6 +161,16 @@ object KakaoRouteParser {
             val guidance = sProps.optString("guidance").trim()
             val pathPoints = step.optJSONObject("path")?.optJSONArray("points") ?: continue
             if (pathPoints.length() == 0) continue
+
+            for (pi in 0 until pathPoints.length()) {
+                val pt = pathPoints.optJSONArray(pi) ?: continue
+                if (pt.length() < 2) continue
+                val pLon = pt.optDouble(0, Double.NaN)
+                val pLat = pt.optDouble(1, Double.NaN)
+                if (!pLat.isNaN() && !pLon.isNaN()) {
+                    routePath.add(RoutePoint(pLat, pLon))
+                }
+            }
 
             val startPt = pathPoints.optJSONArray(0) ?: continue
             val startLon = startPt.optDouble(0, Double.NaN)
@@ -193,6 +230,12 @@ object KakaoRouteParser {
             throw IllegalArgumentException("안내할 대중교통 단계가 없습니다.")
         }
 
+        val finalPath = if (routePath.size >= 2) {
+            routePath
+        } else {
+            waypoints.map { RoutePoint(it.lat, it.lon) }
+        }
+
         val summaryLine = summaryTokens.joinToString(" → ") + " (환승 ${transfers}회)"
         return TmapPedestrianRoute(
             totalDistanceMeters = totalDistance,
@@ -200,7 +243,8 @@ object KakaoRouteParser {
             destinationName = destinationName,
             waypoints = waypoints,
             mode = RouteMode.KAKAO_TRANSIT,
-            summaryLine = summaryLine
+            summaryLine = summaryLine,
+            routePath = finalPath
         )
     }
 

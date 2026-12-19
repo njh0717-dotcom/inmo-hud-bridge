@@ -1,220 +1,164 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/rootMain"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="16dp">
+    android:orientation="vertical">
 
     <LinearLayout
+        android:id="@+id/topBarContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
-
-        <TextView
-            android:id="@+id/tvStatus"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="#1A0F766E"
-            android:padding="12dp"
-            android:text="권한 상태 확인 중..."
-            android:textSize="13sp" />
+        android:background="?attr/colorSurface"
+        android:elevation="4dp"
+        android:orientation="vertical"
+        android:paddingHorizontal="12dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="8dp">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/btnLocationPermission"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="4dp"
-                android:layout_weight="1"
-                android:text="위치 권한" />
-
-            <Button
-                android:id="@+id/btnPostPermission"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="4dp"
-                android:layout_weight="1"
-                android:text="알림 권한" />
-
-            <Button
-                android:id="@+id/btnNotificationAccess"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:layout_weight="1"
-                android:text="알림 접근" />
-        </LinearLayout>
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="1. API 키 설정 (기기 내부에만 저장)"
-            android:textSize="15sp"
-            android:textStyle="bold" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:orientation="horizontal">
-
-            <EditText
-                android:id="@+id/etTmapKey"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:hint="TMAP App Key (도보)"
-                android:inputType="textPassword"
-                android:singleLine="true" />
-
-            <Button
-                android:id="@+id/btnSaveTmapKey"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:text="저장" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:orientation="horizontal">
-
-            <EditText
-                android:id="@+id/etKakaoKey"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:hint="카카오 REST API Key (도보·자전거·대중교통)"
-                android:inputType="textPassword"
-                android:singleLine="true" />
-
-            <Button
-                android:id="@+id/btnSaveKakaoKey"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:text="저장" />
-        </LinearLayout>
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="2. 경로 엔진 · 이동 수단 선택"
-            android:textSize="15sp"
-            android:textStyle="bold" />
-
-        <RadioGroup
-            android:id="@+id/rgMode"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp">
-
-            <RadioButton
-                android:id="@+id/rbTmapWalk"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="TMAP · 도보" />
-
-            <RadioButton
-                android:id="@+id/rbKakaoWalk"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="카카오맵 · 도보" />
-
-            <RadioButton
-                android:id="@+id/rbKakaoBike"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="카카오맵 · 자전거" />
-
-            <RadioButton
-                android:id="@+id/rbKakaoTransit"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="카카오맵 · 대중교통" />
-        </RadioGroup>
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="3. HUD 알림 표시 커스텀 (자유 ON/OFF)"
-            android:textSize="15sp"
-            android:textStyle="bold" />
-
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/switchOneLineSummary"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="한 줄 텍스트 경로 요약 (예: ▲ 40m → ↱ 우회전 → ◎)" />
-
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/switchDetailText"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="상세 텍스트 안내 (도로명·거리·정류장)" />
-
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/switchBigPictureMap"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="주변 지도 이미지 첨부 (BigPictureStyle)" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="4. 목적지 검색 및 안내"
-            android:textSize="15sp"
-            android:textStyle="bold" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <EditText
                 android:id="@+id/etSearchQuery"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="44dp"
                 android:layout_weight="1"
-                android:hint="목적지 검색 (예: 군산시청, 서울시청)"
+                android:hint="장소 검색 (예: 군산시청, 카페)"
                 android:imeOptions="actionSearch"
                 android:inputType="text"
-                android:singleLine="true" />
+                android:paddingHorizontal="10dp"
+                android:singleLine="true"
+                android:textSize="14sp" />
 
             <Button
                 android:id="@+id/btnSearchPoi"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_height="44dp"
                 android:layout_marginStart="6dp"
-                android:text="검색" />
+                android:minWidth="56dp"
+                android:paddingHorizontal="12dp"
+                android:text="검색"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/btnOpenSettings"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:layout_marginStart="6dp"
+                android:minWidth="54dp"
+                android:paddingHorizontal="10dp"
+                android:text="⚙ 설정"
+                android:textSize="13sp" />
         </LinearLayout>
 
-        <LinearLayout
-            android:id="@+id/layoutPoiResults"
+        <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:orientation="vertical" />
+            android:scrollbars="none">
+
+            <RadioGroup
+                android:id="@+id/rgMode"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <RadioButton
+                    android:id="@+id/rbTmapWalk"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:layout_marginEnd="8dp"
+                    android:text="TMAP 도보"
+                    android:textSize="12sp" />
+
+                <RadioButton
+                    android:id="@+id/rbKakaoWalk"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:layout_marginEnd="8dp"
+                    android:text="카카오 도보"
+                    android:textSize="12sp" />
+
+                <RadioButton
+                    android:id="@+id/rbKakaoBike"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:layout_marginEnd="8dp"
+                    android:text="카카오 자전거"
+                    android:textSize="12sp" />
+
+                <RadioButton
+                    android:id="@+id/rbKakaoTransit"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:text="카카오 대중교통"
+                    android:textSize="12sp" />
+            </RadioGroup>
+        </HorizontalScrollView>
+
+        <ScrollView
+            android:id="@+id/scrollPoiResults"
+            android:layout_width="match_parent"
+            android:layout_height="180dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/layoutPoiResults"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="vertical" />
+        </ScrollView>
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <WebView
+            android:id="@+id/mapWebView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <Button
+            android:id="@+id/btnCenterMe"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="12dp"
+            android:backgroundTint="#E6FFFFFF"
+            android:minWidth="0dp"
+            android:paddingHorizontal="12dp"
+            android:text="◎ 내 위치"
+            android:textColor="#0F172A"
+            android:textSize="12sp" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/bottomPanel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSurface"
+        android:elevation="8dp"
+        android:orientation="vertical"
+        android:paddingHorizontal="12dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="12dp">
 
         <TextView
             android:id="@+id/tvNavState"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:background="#12000000"
+            android:background="#140F766E"
             android:padding="10dp"
-            android:text="안내 대기 중 (목적지를 검색해 선택하세요)"
+            android:text="안내 대기 중 — 위에서 목적지를 검색하세요"
             android:textSize="13sp" />
 
         <LinearLayout
@@ -228,114 +172,29 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="4dp"
-                android:layout_weight="1"
-                android:text="HUD 안내 시작" />
+                android:layout_weight="1.2"
+                android:text="HUD 시작"
+                android:textSize="13sp" />
 
             <Button
                 android:id="@+id/btnStopTmapNav"
+                style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="4dp"
-                android:layout_weight="1"
-                android:text="안내 종료" />
+                android:layout_weight="0.9"
+                android:text="종료"
+                android:textSize="13sp" />
 
             <Button
                 android:id="@+id/btnTestHud"
+                style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
                 android:layout_weight="1"
-                android:text="테스트 HUD" />
+                android:text="테스트 HUD"
+                android:textSize="13sp" />
         </LinearLayout>
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:text="5. 보조 알림 브리지 (OsmAnd · 대중교통 승하차)"
-            android:textSize="15sp"
-            android:textStyle="bold" />
-
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/switchBridgeEnabled"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="외부 지도 앱 알림 정제 활성화" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <CheckBox
-                android:id="@+id/cbOsmAnd"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="OsmAnd" />
-
-            <CheckBox
-                android:id="@+id/cbNaverMap"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="네이버 지도" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <CheckBox
-                android:id="@+id/cbKakaoMap"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="카카오맵" />
-
-            <CheckBox
-                android:id="@+id/cbTmap"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="티맵 앱" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/btnCopyLog"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="1"
-                android:text="로그 복사" />
-
-            <Button
-                android:id="@+id/btnClearLog"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:text="로그 지우기" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/tvInspectorLog"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:background="#12000000"
-            android:fontFamily="monospace"
-            android:minHeight="160dp"
-            android:padding="10dp"
-            android:text="로그가 여기 표시됩니다."
-            android:textIsSelectable="true"
-            android:textSize="12sp" />
     </LinearLayout>
-</ScrollView>
+</LinearLayout>

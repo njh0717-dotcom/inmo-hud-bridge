@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    html, body, #map {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    #fallbackBanner {
+      display: none;
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 999;
+      background: rgba(15, 23, 42, 0.9);
+      color: #f8fafc;
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .user-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #2563eb;
+      border: 3px solid #ffffff;
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.28);
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div id="fallbackBanner">지도를 불러오는 중이거나 오프라인 상태입니다. 네트워크 연결을 확인해 주세요.</div>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    (function () {
+      if (typeof L === "undefined") {
+        document.getElementById("fallbackBanner").style.display = "block";
+        window.updateUserLocation = function () {};
+        window.setDestinationPin = function () {};
+        window.setRouteOverlay = function () {};
+        window.clearRouteOverlay = function () {};
+        window.highlightWaypoint = function () {};
+        window.recenterOnUser = function () {};
+        return;
+      }
+
+      var map = L.map("map", {
+        zoomControl: false,
+        attributionControl: true
+      }).setView([35.9677, 126.7366], 16);
+
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+        maxZoom: 19,
+        subdomains: "abcd",
+        attribution: "&copy; OpenStreetMap &copy; CARTO"
+      }).addTo(map);
+
+      var userMarker = null;
+      var lastUserLatLng = null;
+      var autoFollow = true;
+      var destMarker = null;
+      var routeLine = null;
+      var waypointLayer = L.layerGroup().addTo(map);
+      var activeMarker = null;
+
+      map.on("dragstart", function () {
+        autoFollow = false;
+      });
+
+      var userIcon = L.divIcon({
+        className: "",
+        html: '<div class="user-dot"></div>',
+        iconSize: [22, 22],
+        iconAnchor: [11, 11]
+      });
+
+      window.updateUserLocation = function (lat, lon, forceCenter) {
+        if (isNaN(lat) || isNaN(lon)) return;
+        lastUserLatLng = [lat, lon];
+        if (!userMarker) {
+          userMarker = L.marker(lastUserLatLng, { icon: userIcon, zIndexOffset: 500 }).addTo(map);
+          map.setView(lastUserLatLng, 16);
+        } else {
+          userMarker.setLatLng(lastUserLatLng);
+          if (forceCenter || autoFollow) {
+            map.panTo(lastUserLatLng, { animate: true, duration: 0.4 });
+          }
+        }
+      };
+
+      window.recenterOnUser = function () {
+        autoFollow = true;
+        if (lastUserLatLng) {
+          map.setView(lastUserLatLng, Math.max(map.getZoom(), 16), { animate: true });
+        }
+      };
+
+      window.setDestinationPin = function (lat, lon, label) {
+        if (isNaN(lat) || isNaN(lon)) return;
+        autoFollow = false;
+        if (destMarker) {
+          map.removeLayer(destMarker);
+        }
+        destMarker = L.circleMarker([lat, lon], {
+          radius: 9,
+          color: "#ffffff",
+          weight: 3,
+          fillColor: "#dc2626",
+          fillOpacity: 1
+        }).addTo(map);
+        if (label) {
+          destMarker.bindPopup(label).openPopup();
+        }
+        map.setView([lat, lon], 16, { animate: true });
+      };
+
+      window.clearRouteOverlay = function () {
+        if (routeLine) {
+          map.removeLayer(routeLine);
+          routeLine = null;
+        }
+        if (activeMarker) {
+          map.removeLayer(activeMarker);
+          activeMarker = null;
+        }
+        waypointLayer.clearLayers();
+      };
+
+      window.setRouteOverlay = function (pathPoints, waypoints, destName) {
+        window.clearRouteOverlay();
+        var latLngs = [];
+        if (Array.isArray(pathPoints)) {
+          for (var i = 0; i < pathPoints.length; i++) {
+            var p = pathPoints[i];
+            if (p && p.length >= 2) latLngs.push([p[0], p[1]]);
+          }
+        }
+        if (latLngs.length >= 2) {
+          routeLine = L.polyline(latLngs, {
+            color: "#0f766e",
+            weight: 6,
+            opacity: 0.88,
+            lineJoin: "round"
+          }).addTo(map);
+        }
+
+        if (Array.isArray(waypoints)) {
+          for (var j = 0; j < waypoints.length; j++) {
+            var wp = waypoints[j];
+            if (!wp) continue;
+            var isLast = j === waypoints.length - 1;
+            if (isLast) {
+              if (destMarker) map.removeLayer(destMarker);
+              destMarker = L.circleMarker([wp.lat, wp.lon], {
+                radius: 9,
+                color: "#ffffff",
+                weight: 3,
+                fillColor: "#dc2626",
+                fillOpacity: 1
+              }).addTo(map);
+              destMarker.bindPopup(destName || wp.label || "목적지");
+            } else {
+              L.circleMarker([wp.lat, wp.lon], {
+                radius: 5,
+                color: "#0f766e",
+                weight: 2,
+                fillColor: "#ffffff",
+                fillOpacity: 1
+              }).bindPopup(wp.label || "경유").addTo(waypointLayer);
+            }
+          }
+        }
+
+        if (routeLine) {
+          autoFollow = false;
+          map.fitBounds(routeLine.getBounds(), { padding: [36, 36], maxZoom: 17 });
+        }
+      };
+
+      window.highlightWaypoint = function (lat, lon, label) {
+        if (isNaN(lat) || isNaN(lon)) return;
+        if (activeMarker) {
+          map.removeLayer(activeMarker);
+        }
+        activeMarker = L.circleMarker([lat, lon], {
+          radius: 8,
+          color: "#ffffff",
+          weight: 3,
+          fillColor: "#f59e0b",
+          fillOpacity: 1
+        }).addTo(map);
+        if (label) {
+          activeMarker.bindTooltip(label, { direction: "top", offset: [0, -8] });
+        }
+      };
+    })();
+  </script>
+</body>
+</html>

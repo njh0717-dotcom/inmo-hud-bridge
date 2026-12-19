@@ -44,3 +44,24 @@
 ### 알려진 한계
 - 카카오 `dapi.kakao.com/v2/routing/{walk,bicycle,publictraffic}` 및 `/v2/maps/staticmap` REST 엔드포인트는 공식 문서로 확인하지 못함(미검증). 실패 시 오류 메시지/지도 없이 텍스트 HUD로 폴백하며, 실기기 키 테스트 필요.
 - 서비스가 권한 없이 시작되면 startForeground 없이 종료하므로 Activity의 권한 사전검사에 의존.
+
+## v0.4 (Leaflet 지도 메인 UI + 설정 화면 분리 + 모드별 알림) 검수 — 2026-12-19
+정적 검수만 수행(컨테이너에 JDK/Gradle 없음, 컴파일·단위 테스트는 GitHub Actions에서 검증). 이전 REVIEW_NOTES.md는 백업(`REVIEW_NOTES.pre_v04.bak`) 후 이어서 기록.
+
+### 수정 사항
+- **MainActivity WebView 수명주기**: `onResume/onPause`에서 `WebView.onResume()/onPause()` 호출, `onDestroy`에서 `stopLoading()` → 부모에서 제거 → `destroy()` 순서로 정리하고 `mapLoaded=false` 처리.
+- **WebView 이탈 방지**: Leaflet 저작권 링크 등을 누르면 WebView가 지도 페이지를 벗어나 지도가 사라질 수 있어 `shouldOverrideUrlLoading`에서 http(s) 링크를 외부 브라우저로 위임.
+- **LocationListener (API 26~29)**: `onProviderEnabled/Disabled`가 추상 메서드라 미구현 시 AbstractMethodError 위험 → MainActivity·TmapNavigationService 모두 빈 구현 추가.
+
+### 확인 OK
+- (1) 인셋: Main/Settings 모두 systemBars|displayCutout 인셋을 기본 패딩에 가산(top bar/bottom panel). WebView는 `evalMapJs`에서 mapLoaded·isDestroyed 가드, 내비 리스너는 onResume 등록/onPause 해제. Leaflet CDN 실패 시 map.html이 no-op 함수와 배너로 폴백.
+- (2) Settings: 위치/알림 권한은 `registerForActivityResult` 후 `refreshStatus()`, 알림 접근은 시스템 설정 인텐트, manifest `exported=false` + parentActivity. Main은 권한 없으면 안내 토스트 후 서비스 미기동. 알림 권한 영구 거부 시 앱 설정으로 보내는 폴백은 없음(알려진 한계).
+- (3) 모드별 프로필: 도보 60/22/16m·6초, 자전거 140/45/28m·9초, 대중교통 350/130/48m·15초(설정 문구와 일치). 도착 알림은 쿨다운 무시. Tmap/Kakao 경로 폴리라인 파서는 `[lon,lat]`→(lat,lon) 변환, NaN/길이 부족 점 제외, 2점 미만이면 waypoint로 폴백. JSONArray에는 NaN이 들어가지 않음.
+- (4) 단위 테스트 수동 추적: TmapNavEngineTest 3건(도보 44m 사전→17.8m 지금→통과→도착 4.5m / 자전거 111m 사전→통과 후 55m 쿨다운 4초 억제→44.5m·10초 후 알림 / 대중교통 333m ≤350m), KakaoRouteParserTest 2건(waypoint 2, path 2, 라벨·summary) 기대값 일치. 레이아웃 ID·viewBinding 참조·enum `entries`(Kotlin 2.0.21) 교차 확인, 컴파일 오류 징후 없음.
+- 민감 정보: 소스에 하드코딩된 키/토큰 없음, `.gitignore`에 `*.p12 *.pem *.pw secrets/ app/fixed-signing.*` 포함, 서명 설정은 `storeType = "pkcs12"` + 환경변수 방식.
+
+### 알려진 한계
+- 경로 진행 중 다음 교차로가 쿨다운 안에서 통과 반경에 들어가면 그 교차로 알림은 건너뜀(의도된 억제).
+- 앱 재진입(onResume) 시 진행 중 경로를 지도에 다시 그리며 fitBounds가 실행됨.
+- 서비스가 권한 없이 시작되면 startForeground 없이 종료(Activity 사전 권한 검사에 의존, v0.3과 동일).
+- 지도 타일(CARTO)·Leaflet은 CDN 의존: 오프라인이면 안내 배너만 표시. 카카오 REST 라우팅/정적지도 엔드포인트는 여전히 미검증.

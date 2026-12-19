@@ -1,6 +1,7 @@
 package com.inmohud.bridge
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
@@ -13,24 +14,54 @@ import androidx.core.content.ContextCompat
 object HudNotificationPublisher {
     private const val CHANNEL_ID = "inmo_hud_nav_channel"
     private const val CHANNEL_NAME = "INMO GO3 길안내 HUD"
+    private const val SERVICE_CHANNEL_ID = "tmap_service_status_channel"
+    private const val SERVICE_CHANNEL_NAME = "도보 GPS 백그라운드 유지"
+
     private const val HUD_NOTIFICATION_ID = 1001
+    const val SERVICE_NOTIFICATION_ID = 2001
 
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val existing = manager.getNotificationChannel(CHANNEL_ID)
-        if (existing != null) return
-
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            CHANNEL_NAME,
-            NotificationManager.IMPORTANCE_DEFAULT
-        ).apply {
-            description = "네이버 지도·카카오맵·OsmAnd 알림을 정제해 INMO Global로 전달합니다."
-            setSound(null, null)
-            enableVibration(false)
-            setShowBadge(false)
+        if (manager.getNotificationChannel(CHANNEL_ID) == null) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                CHANNEL_NAME,
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "TMAP 도보 회전 안내 및 정제된 길안내 문구를 INMO Global로 전달합니다."
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(false)
+            }
+            manager.createNotificationChannel(channel)
         }
-        manager.createNotificationChannel(channel)
+
+        if (manager.getNotificationChannel(SERVICE_CHANNEL_ID) == null) {
+            val serviceChannel = NotificationChannel(
+                SERVICE_CHANNEL_ID,
+                SERVICE_CHANNEL_NAME,
+                NotificationManager.IMPORTANCE_MIN
+            ).apply {
+                description = "GPS 백그라운드 유지용 무음 고정 알림(갱신하지 않음)"
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(false)
+            }
+            manager.createNotificationChannel(serviceChannel)
+        }
+    }
+
+    fun buildServiceKeepAliveNotification(context: Context, destinationName: String): Notification {
+        ensureChannel(context)
+        return NotificationCompat.Builder(context, SERVICE_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_dialog_map)
+            .setContentTitle("도보 GPS 추적 중")
+            .setContentText(destinationName)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setSilent(true)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
     }
 
     fun publish(context: Context, message: HudMessage): Boolean {

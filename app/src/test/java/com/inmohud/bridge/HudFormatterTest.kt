@@ -52,4 +52,12 @@ class HudFormatterTest {
         assertFalse(dedup.shouldDispatch(rapidSameDir, 2000L))
         assertTrue(dedup.shouldDispatch(differentDir, 2200L))
     }
+
+    @Test
+    fun truncateSafeDoesNotSplitSurrogatePair() {
+        val emojiStr = "😀".repeat(20)
+        val truncated = HudFormatter.truncateSafe(emojiStr, 10)
+        assertTrue(truncated.endsWith("…"))
+        assertFalse(Character.isHighSurrogate(truncated[truncated.length - 2]))
+    }
 }

@@ -1,2 +1,2 @@
-# Keep NotificationListenerService intact
 -keep public class com.inmohud.bridge.NavNotificationListenerService
+-keep public class com.inmohud.bridge.TmapNavigationService

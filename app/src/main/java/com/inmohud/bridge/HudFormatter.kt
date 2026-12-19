@@ -74,14 +74,14 @@ object HudFormatter {
         val normalizedSecondary = applyHudSymbols(compactDistance(secondary))
 
         val (hudTitle, hudBody) = when {
-            normalizedPrimary.isBlank() -> truncate(normalizedSecondary) to ""
+            normalizedPrimary.isBlank() -> truncateSafe(normalizedSecondary) to ""
             normalizedSecondary.isBlank() || normalizedSecondary == normalizedPrimary ->
-                truncate(normalizedPrimary) to ""
+                truncateSafe(normalizedPrimary) to ""
             normalizedSecondary.startsWith(normalizedPrimary) -> {
                 val remainder = normalizedSecondary.removePrefix(normalizedPrimary).trim(' ', '-', ':', '·', '/')
-                truncate(normalizedPrimary) to truncate(remainder)
+                truncateSafe(normalizedPrimary) to truncateSafe(remainder)
             }
-            else -> truncate(normalizedPrimary) to truncate(normalizedSecondary)
+            else -> truncateSafe(normalizedPrimary) to truncateSafe(normalizedSecondary)
         }
 
         return FormatResult.Ready(HudMessage(title = hudTitle, body = hudBody))
@@ -122,11 +122,13 @@ object HudFormatter {
         return result.replace(MULTI_SPACE, " ").trim()
     }
 
-    private fun truncate(input: String): String {
-        if (input.length <= MAX_LINE_LEN) return input
-        var end = MAX_LINE_LEN - 1
-        if (Character.isHighSurrogate(input[end - 1])) end -= 1
-        return input.substring(0, end).trimEnd() + "…"
+    fun truncateSafe(input: String, maxLen: Int = MAX_LINE_LEN): String {
+        if (input.length <= maxLen) return input
+        var cut = maxLen - 1
+        if (cut > 0 && Character.isHighSurrogate(input[cut - 1])) {
+            cut -= 1
+        }
+        return input.substring(0, cut).trimEnd() + "…"
     }
 }
 

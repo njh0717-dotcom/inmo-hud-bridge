@@ -16,7 +16,7 @@
             android:background="#1A0F766E"
             android:padding="12dp"
             android:text="권한 상태 확인 중..."
-            android:textSize="14sp" />
+            android:textSize="13sp" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -25,82 +25,200 @@
             android:orientation="horizontal">
 
             <Button
-                android:id="@+id/btnNotificationAccess"
+                android:id="@+id/btnLocationPermission"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
+                android:layout_marginEnd="4dp"
                 android:layout_weight="1"
-                android:text="알림 접근 허용" />
+                android:text="위치 권한" />
 
             <Button
                 android:id="@+id/btnPostPermission"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
+                android:layout_marginHorizontal="4dp"
                 android:layout_weight="1"
-                android:text="알림 게시 허용" />
-        </LinearLayout>
+                android:text="알림 권한" />
 
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/switchBridgeEnabled"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="INMO GO3 HUD 브리지 활성화"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+            <Button
+                android:id="@+id/btnNotificationAccess"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1"
+                android:text="알림 접근" />
+        </LinearLayout>
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="감지할 지도 앱"
-            android:textSize="14sp"
+            android:layout_marginTop="16dp"
+            android:text="1. TMAP 도보 HUD 길찾기 (추천)"
+            android:textSize="16sp"
             android:textStyle="bold" />
-
-        <CheckBox
-            android:id="@+id/cbNaverMap"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="네이버 지도 (com.nhn.android.nmap)" />
-
-        <CheckBox
-            android:id="@+id/cbKakaoMap"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="카카오맵 (net.daum.android.map)" />
-
-        <CheckBox
-            android:id="@+id/cbTmap"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="티맵 (com.skt.tmap.ku)" />
-
-        <CheckBox
-            android:id="@+id/cbOsmAnd"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="OsmAnd (net.osmand / net.osmand.plus)" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="6dp"
             android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/etTmapKey"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="SK Open API TMAP App Key 입력"
+                android:inputType="textPassword"
+                android:singleLine="true" />
+
+            <Button
+                android:id="@+id/btnSaveKey"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="저장" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/etSearchQuery"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="목적지 검색 (예: 군산시청, 이성당)"
+                android:imeOptions="actionSearch"
+                android:inputType="text"
+                android:singleLine="true" />
+
+            <Button
+                android:id="@+id/btnSearchPoi"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="검색" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/layoutPoiResults"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="vertical" />
+
+        <TextView
+            android:id="@+id/tvNavState"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="#12000000"
+            android:padding="10dp"
+            android:text="안내 대기 중 (목적지를 검색해 선택하세요)"
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnStartTmapNav"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:text="도보 HUD 시작" />
+
+            <Button
+                android:id="@+id/btnStopTmapNav"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="4dp"
+                android:layout_weight="1"
+                android:text="안내 종료" />
 
             <Button
                 android:id="@+id/btnTestHud"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="4dp"
+                android:layout_marginStart="4dp"
                 android:layout_weight="1"
                 android:text="테스트 HUD" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="2. 보조 알림 브리지 (OsmAnd · 대중교통 승하차)"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/switchBridgeEnabled"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="외부 지도 앱 알림 정제 활성화"
+            android:textSize="14sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <CheckBox
+                android:id="@+id/cbOsmAnd"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="OsmAnd" />
+
+            <CheckBox
+                android:id="@+id/cbNaverMap"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="네이버 지도" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <CheckBox
+                android:id="@+id/cbKakaoMap"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="카카오맵" />
+
+            <CheckBox
+                android:id="@+id/cbTmap"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="티맵 앱" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
 
             <Button
                 android:id="@+id/btnCopyLog"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="4dp"
+                android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:text="로그 복사" />
 
@@ -108,29 +226,21 @@
                 android:id="@+id/btnClearLog"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
+                android:layout_marginStart="6dp"
                 android:layout_weight="1"
                 android:text="로그 지우기" />
         </LinearLayout>
 
         <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="실시간 알림 인스펙터 (원본 필드 → HUD 변환 결과)"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-
-        <TextView
             android:id="@+id/tvInspectorLog"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="8dp"
             android:background="#12000000"
             android:fontFamily="monospace"
-            android:minHeight="240dp"
+            android:minHeight="180dp"
             android:padding="10dp"
-            android:text="아직 수신된 지도 알림이 없습니다."
+            android:text="로그가 여기 표시됩니다."
             android:textIsSelectable="true"
             android:textSize="12sp" />
     </LinearLayout>

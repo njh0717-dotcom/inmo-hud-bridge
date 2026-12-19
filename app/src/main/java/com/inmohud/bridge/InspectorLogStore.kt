@@ -26,6 +26,16 @@ object InspectorLogStore {
             }
             append("  => $outcome")
         }
+        addEntry(line)
+    }
+
+    @Synchronized
+    fun appendSimple(message: String) {
+        val ts = timeFormat.format(Date())
+        addEntry("[$ts] $message")
+    }
+
+    private fun addEntry(line: String) {
         if (entries.size >= MAX_ENTRIES) {
             entries.removeLast()
         }
@@ -35,7 +45,7 @@ object InspectorLogStore {
 
     @Synchronized
     fun dumpText(): String {
-        if (entries.isEmpty()) return "아직 수신된 지도 알림이 없습니다."
+        if (entries.isEmpty()) return "로그가 여기 표시됩니다."
         return entries.joinToString("\n\n")
     }
 

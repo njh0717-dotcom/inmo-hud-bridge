@@ -16,11 +16,11 @@ concurrency:
 
 jobs:
   build-and-deploy:
+    timeout-minutes: 30
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -54,7 +54,7 @@ jobs:
           <head>
             <meta charset="utf-8" />
             <meta name="viewport" content="width=device-width, initial-scale=1" />
-            <title>INMO HUD Bridge APK 다운로드</title>
+            <title>INMO HUD Bridge v0.2 (TMAP 도보 내비) APK</title>
             <style>
               body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 24px; display: flex; justify-content: center; }
               .card { max-width: 460px; width: 100%; background: #1e293b; border-radius: 16px; padding: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); }
@@ -67,18 +67,18 @@ jobs:
           </head>
           <body>
             <div class="card">
-              <h1>INMO HUD Bridge</h1>
-              <p>네이버 지도·카카오맵·티맵·OsmAnd 길안내 알림을 INMO GO3 단색 HUD용 문구로 정제해 전달하는 경량 브리지 앱입니다.</p>
+              <h1>INMO HUD Bridge v0.2</h1>
+              <p>TMAP 보행자 API 기반 한국 도보 턴바이턴 HUD 길찾기 + OsmAnd/대중교통 알림 정제 브리지입니다.</p>
               <div class="meta">
                 빌드 시각: ${BUILD_TIME}<br />
                 커밋: ${SHORT_SHA} · 파일 크기: ${APK_SIZE}
               </div>
               <a class="btn" href="./InmoHudBridge-debug.apk" download>APK 다운로드 (Android)</a>
               <ol>
-                <li>다운로드한 APK를 터치해 설치합니다.</li>
-                <li>앱 상단에서 <strong>알림 접근 허용</strong>과 <strong>알림 게시 허용</strong>을 켭니다.</li>
-                <li><strong>INMO Global</strong> 앱에서 원본 지도 앱 알림은 끄고 <strong>INMO HUD Bridge</strong>만 켭니다.</li>
-                <li><strong>테스트 HUD</strong> 버튼으로 안경 표시를 확인합니다.</li>
+                <li>다운로드한 APK를 설치(기존 버전 위 덮어쓰기 가능)합니다.</li>
+                <li>앱 상단에서 <strong>위치 권한</strong>과 <strong>알림 게시 권한</strong>을 허용합니다.</li>
+                <li>SK Open API에서 발급받은 무료 <strong>TMAP App Key</strong>를 입력해 저장합니다.</li>
+                <li>목적지를 검색해 선택하고 <strong>도보 HUD 시작</strong>을 누르면 회전 지점마다 안경에 1건씩 안내됩니다.</li>
               </ol>
             </div>
           </body>
@@ -88,7 +88,7 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload Pages artifact (auto-expires quickly, minimal quota)
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: pages_dist

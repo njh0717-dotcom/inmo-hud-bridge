@@ -48,7 +48,7 @@ class NavNotificationListenerService : NotificationListenerService() {
                         InspectorLogStore.append(raw, "DEBOUNCED (${result.message.combined})")
                         return
                     }
-                    val sent = HudNotificationPublisher.publish(this, result.message)
+                    val sent = HudNotificationPublisher.publish(this, result.message, null)
                     val status = if (sent) "SENT -> ${result.message.combined}" else "FAILED (알림 권한 없음)"
                     InspectorLogStore.append(raw, status)
                 }

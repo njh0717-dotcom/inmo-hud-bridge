@@ -26,3 +26,21 @@
 - 컴파일: 참조 심볼(HudConfig.getTmapAppKey, InspectorLogStore.appendSimple, HudFormatter.truncateSafe, 레이아웃 ID 21종 등) 교차 확인, data class 같은 모듈 smart cast 가능
 - TmapNavEngineTest 수동 추적: 44m 사전알림 -> 재수신 무발송 -> 18m 지금 알림 -> 통과 -> EP 4.5m 도착(arrived) 모두 기대값과 일치
 - 알려진 한계: 시작 위치는 lastKnownLocation 기반(오래됐을 수 있음), 대략 위치(COARSE)만 허용 시 정확도 저하
+
+## v0.3 (Kakao + HUD 옵션 + 고정 서명키) 검수 — 2026-12-19
+정적 검수만 수행(컨테이너에 JDK/Gradle 없음, 컴파일·테스트는 GitHub Actions에서 검증).
+
+### 수정 사항
+- **고정 서명키**: 컨테이너에 keytool이 없어 openssl로 PKCS12(`.p12`, alias `inmohud`, RSA2048, 10000일) 생성. Gradle `signingConfigs.fixedDebug`에 `storeType = "pkcs12"` 추가, 복원 파일명 `fixed-signing.jks`→`fixed-signing.p12`(build.gradle.kts/build.yml 동시 반영). `.gitignore`에 `*.p12 *.pfx *.pem secrets/ app/fixed-signing.*` 추가.
+- **Android 15(targetSdk 35)**: edge-to-edge 강제 대응 — MainActivity에서 systemBars/displayCutout 인셋을 루트 패딩에 가산.
+- **정적 지도 Bitmap**: `MapBitmapDecoder` 신설(응답 4MB 상한, 최대 1024px 다운샘플, RGB_565, OutOfMemoryError 방어). Kakao/Tmap 클라이언트가 공통 사용, OOM catch 추가.
+- **예외 처리**: 서비스/Activity의 지도 fetch를 Throwable로 감싸 지도 실패 시에도 텍스트 HUD는 발송. executor 종료 후 RejectedExecutionException 및 종료 상태 publish 방지.
+
+### 확인 OK
+- FGS: 위치 권한 확인 후 `startForeground(..., TYPE_LOCATION)`, manifest `foregroundServiceType=location` + `FOREGROUND_SERVICE_LOCATION`, START_NOT_STICKY. MainActivity가 `startForegroundService` 전에 위치 권한을 검사함.
+- 네트워크는 백그라운드 executor, UI는 runOnUiThread, onDestroy에서 executor 종료. API 키는 헤더 전달, allowBackup=false.
+- KakaoRouteParserTest 2건 수동 추적: 자전거 2 waypoint(+EP)·"↱ 우회전", 대중교통 2 waypoint·"버스" 요약 일치.
+
+### 알려진 한계
+- 카카오 `dapi.kakao.com/v2/routing/{walk,bicycle,publictraffic}` 및 `/v2/maps/staticmap` REST 엔드포인트는 공식 문서로 확인하지 못함(미검증). 실패 시 오류 메시지/지도 없이 텍스트 HUD로 폴백하며, 실기기 키 테스트 필요.
+- 서비스가 권한 없이 시작되면 startForeground 없이 종료하므로 Activity의 권한 사전검사에 의존.

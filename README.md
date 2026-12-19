@@ -1,8 +1,9 @@
-# INMO HUD Bridge v0.2 (TMAP 도보 HUD 내비게이션)
+# INMO HUD Bridge v0.3 (TMAP + 카카오맵)
 
-**TMAP 보행자 경로 API + 폰 GPS**를 이용해 회전 지점마다 **딱 1건씩** 깔끔한 한국어 턴바이턴 문구를 **INMO GO3**로 전송하는 경량 Android 앱입니다.
-
-## 주요 개선점 (v0.2)
-- 네이버·카카오맵 알림 도배(`"길안내 중"` 11, 12개 쌓임) 문제를 우회해, 앱 내에서 직접 한국어 목적지 검색 및 TMAP 도보 경로 안내 제공
-- 60m 전 사전 안내 → 22m 전 즉시 안내 → 목적지 도착 시 1회씩만 HUD 알림 발송
-- TMAP App Key는 코드에 포함하지 않고 기기 내부(`SharedPreferences`)에만 저장
+- **TMAP**: 도보 보행자 경로안내
+- **카카오맵**: 도보 · 자전거 · 대중교통 REST API
+- **HUD 표시 커스텀 (모두 개별 ON/OFF)**:
+  1. 한 줄 텍스트 경로 요약 (`▲ 40m → ↱ 우회전 → ◎`)
+  2. 상세 텍스트 안내 (도로명 · 거리 · 정류장)
+  3. 주변 지도 이미지 (`BigPictureStyle`, TMAP / 카카오맵 Static Map)
+- **고정 서명키 지원**: GitHub Secrets(`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) 등록 시 기존 앱을 삭제하지 않고 덮어쓰기 업데이트 가능.

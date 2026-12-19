@@ -37,29 +37,36 @@ class TmapNavEngineTest {
         assertEquals(420, route.totalDistanceMeters)
         assertEquals(2, route.waypoints.size)
 
-        val engine = TmapNavEngine(route)
+        val engine = TmapNavEngine(route, displayOptions = HudDisplayOptions(oneLineSummary = false, detailText = true, bigPictureMap = false))
         val start = engine.buildStartMessage()
         assertTrue(start.title.contains("군산시청"))
 
-        // 1) 45m 앞 접근 -> 60m 사전 알림 1회
         val preTick = engine.onLocationUpdate(35.9676, 126.7360)
         assertNotNull(preTick.hudMessage)
         assertTrue(preTick.hudMessage!!.title.contains("↱ 우회전"))
 
-        // 2) 같은 구간 재수신 -> 중복 발송 없음
         val repeatPre = engine.onLocationUpdate(35.96762, 126.7360)
         assertNull(repeatPre.hudMessage)
 
-        // 3) 18m 앞 임박 -> 지금 회전 알림 1회
         val nowTick = engine.onLocationUpdate(35.96784, 126.7360)
         assertNotNull(nowTick.hudMessage)
         assertTrue(nowTick.hudMessage!!.title.contains("지금"))
 
-        // 4) 통과 후 목적지 10m 이내 -> 도착 알림 및 종료
         engine.onLocationUpdate(35.9680, 126.7360)
         val arriveTick = engine.onLocationUpdate(35.9680, 126.73695)
         assertTrue(arriveTick.arrived)
         assertNotNull(arriveTick.hudMessage)
         assertTrue(arriveTick.hudMessage!!.title.contains("도착"))
+    }
+
+    @Test
+    fun oneLineSummaryFormatAndDetailToggleWork() {
+        val route = TmapRouteParser.parsePedestrianRoute(sampleRouteJson, "군산시청")
+        val engine = TmapNavEngine(route, displayOptions = HudDisplayOptions(oneLineSummary = true, detailText = false, bigPictureMap = false))
+        val preTick = engine.onLocationUpdate(35.9676, 126.7360)
+        assertNotNull(preTick.hudMessage)
+        assertTrue(preTick.hudMessage!!.title.contains("▲"))
+        assertTrue(preTick.hudMessage!!.title.contains("→"))
+        assertEquals("", preTick.hudMessage!!.body)
     }
 }

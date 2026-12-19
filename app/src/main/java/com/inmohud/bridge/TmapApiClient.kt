@@ -1,5 +1,6 @@
 package com.inmohud.bridge
 
+import android.graphics.Bitmap
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -82,6 +83,27 @@ object TmapApiClient {
                 throw IllegalStateException("TMAP 보행자 경로 실패 (HTTP $code): ${body.take(180)}")
             }
             TmapRouteParser.parsePedestrianRoute(body, destinationName)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    fun fetchStaticMapBitmap(appKey: String, lat: Double, lon: Double): Bitmap? {
+        if (appKey.isBlank()) return null
+        val urlStr = "https://apis.openapi.sk.com/tmap/staticMap?version=1&zoom=16&format=PNG&width=640&height=420&longitude=$lon&latitude=$lat"
+        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = TIMEOUT_MS
+            readTimeout = TIMEOUT_MS
+            setRequestProperty("appKey", appKey)
+        }
+        return try {
+            if (conn.responseCode !in 200..299) return null
+            conn.inputStream.use { MapBitmapDecoder.decode(it) }
+        } catch (_: Exception) {
+            null
+        } catch (_: OutOfMemoryError) {
+            null
         } finally {
             conn.disconnect()
         }

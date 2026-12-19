@@ -25,7 +25,7 @@ sealed class FormatResult {
 
 object HudFormatter {
 
-    private const val MAX_LINE_LEN = 32
+    private const val MAX_LINE_LEN = 38
 
     private val BOILERPLATE_ONLY = setOf(
         "길안내 중",
@@ -86,6 +86,8 @@ object HudFormatter {
 
         return FormatResult.Ready(HudMessage(title = hudTitle, body = hudBody))
     }
+
+    fun compactHudSymbol(text: String): String = applyHudSymbols(compactDistance(cleanText(text)))
 
     private fun isBoilerplateOnly(primary: String, secondary: String): Boolean {
         val pBoiler = primary.isBlank() || BOILERPLATE_ONLY.any { primary.equals(it, ignoreCase = true) }

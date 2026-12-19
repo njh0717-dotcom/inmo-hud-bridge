@@ -3,6 +3,20 @@ package com.inmohud.bridge
 import android.content.Context
 import android.content.SharedPreferences
 
+enum class RouteMode(val id: String, val label: String) {
+    TMAP_WALK("tmap_walk", "TMAP 도보"),
+    KAKAO_WALK("kakao_walk", "카카오맵 도보"),
+    KAKAO_BIKE("kakao_bike", "카카오맵 자전거"),
+    KAKAO_TRANSIT("kakao_transit", "카카오맵 대중교통");
+
+    val usesKakao: Boolean
+        get() = this != TMAP_WALK
+
+    companion object {
+        fun fromId(id: String?): RouteMode = entries.firstOrNull { it.id == id } ?: TMAP_WALK
+    }
+}
+
 object HudConfig {
     private const val PREF_NAME = "inmo_hud_bridge_prefs"
 
@@ -18,14 +32,19 @@ object HudConfig {
     private const val KEY_TMAP = "watch_tmap"
     private const val KEY_OSMAND = "watch_osmand"
     private const val KEY_DEBOUNCE_MS = "debounce_ms"
+
     private const val KEY_TMAP_APP_KEY = "tmap_app_key"
+    private const val KEY_KAKAO_REST_KEY = "kakao_rest_api_key"
+    private const val KEY_ROUTE_MODE = "route_mode"
+
+    private const val KEY_HUD_ONE_LINE = "hud_one_line_summary"
+    private const val KEY_HUD_DETAIL_TEXT = "hud_detail_text"
+    private const val KEY_HUD_BIG_PICTURE = "hud_big_picture_map"
 
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
 
-    fun isBridgeEnabled(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_ENABLED, false)
-
+    fun isBridgeEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ENABLED, false)
     fun setBridgeEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
     }
@@ -55,6 +74,35 @@ object HudConfig {
 
     fun setTmapAppKey(context: Context, key: String) {
         prefs(context).edit().putString(KEY_TMAP_APP_KEY, key.trim()).apply()
+    }
+
+    fun getKakaoRestKey(context: Context): String =
+        prefs(context).getString(KEY_KAKAO_REST_KEY, "").orEmpty().trim()
+
+    fun setKakaoRestKey(context: Context, key: String) {
+        prefs(context).edit().putString(KEY_KAKAO_REST_KEY, key.trim()).apply()
+    }
+
+    fun getRouteMode(context: Context): RouteMode =
+        RouteMode.fromId(prefs(context).getString(KEY_ROUTE_MODE, RouteMode.TMAP_WALK.id))
+
+    fun setRouteMode(context: Context, mode: RouteMode) {
+        prefs(context).edit().putString(KEY_ROUTE_MODE, mode.id).apply()
+    }
+
+    fun isOneLineSummaryEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_HUD_ONE_LINE, true)
+    fun setOneLineSummaryEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_HUD_ONE_LINE, enabled).apply()
+    }
+
+    fun isDetailTextEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_HUD_DETAIL_TEXT, true)
+    fun setDetailTextEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_HUD_DETAIL_TEXT, enabled).apply()
+    }
+
+    fun isBigPictureMapEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_HUD_BIG_PICTURE, true)
+    fun setBigPictureMapEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_HUD_BIG_PICTURE, enabled).apply()
     }
 
     fun getDebounceMs(context: Context): Long =

@@ -71,7 +71,6 @@ object TmapRouteParser {
             val desc = props.optString("description").trim()
             val name = props.optString("name").trim()
 
-            // 출발지(SP)는 시작 요약으로 처리하므로 실제 이동 웨이포인트(GP, EP 등) 위주로 수집
             if (pointType != "SP") {
                 waypoints.add(
                     NavWaypoint(
@@ -95,7 +94,8 @@ object TmapRouteParser {
             totalDistanceMeters = totalDistance,
             totalTimeSeconds = totalTime,
             destinationName = destinationName,
-            waypoints = waypoints
+            waypoints = waypoints,
+            mode = RouteMode.TMAP_WALK
         )
     }
 

@@ -3,6 +3,9 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val fixedKeystoreFile = file("fixed-signing.p12")
+val hasFixedKeystore = fixedKeystoreFile.exists() && !System.getenv("KEYSTORE_PASSWORD").isNullOrBlank()
+
 android {
     namespace = "com.inmohud.bridge"
     compileSdk = 35
@@ -11,13 +14,30 @@ android {
         applicationId = "com.inmohud.bridge"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (hasFixedKeystore) {
+            create("fixedDebug") {
+                storeFile = fixedKeystoreFile
+                storeType = "pkcs12"
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS") ?: "inmohud"
+                keyPassword = System.getenv("KEY_PASSWORD") ?: System.getenv("KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (hasFixedKeystore) {
+                signingConfig = signingConfigs.getByName("fixedDebug")
+            }
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(

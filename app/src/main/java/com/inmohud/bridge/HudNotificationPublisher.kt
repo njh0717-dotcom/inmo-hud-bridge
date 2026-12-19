@@ -6,6 +6,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -15,7 +16,7 @@ object HudNotificationPublisher {
     private const val CHANNEL_ID = "inmo_hud_nav_channel"
     private const val CHANNEL_NAME = "INMO GO3 길안내 HUD"
     private const val SERVICE_CHANNEL_ID = "tmap_service_status_channel"
-    private const val SERVICE_CHANNEL_NAME = "도보 GPS 백그라운드 유지"
+    private const val SERVICE_CHANNEL_NAME = "GPS 백그라운드 유지"
 
     private const val HUD_NOTIFICATION_ID = 1001
     const val SERVICE_NOTIFICATION_ID = 2001
@@ -28,7 +29,7 @@ object HudNotificationPublisher {
                 CHANNEL_NAME,
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "TMAP 도보 회전 안내 및 정제된 길안내 문구를 INMO Global로 전달합니다."
+                description = "TMAP/카카오맵 턴바이턴 및 정제된 길안내 문구/지도를 전달합니다."
                 setSound(null, null)
                 enableVibration(false)
                 setShowBadge(false)
@@ -42,7 +43,7 @@ object HudNotificationPublisher {
                 SERVICE_CHANNEL_NAME,
                 NotificationManager.IMPORTANCE_MIN
             ).apply {
-                description = "GPS 백그라운드 유지용 무음 고정 알림(갱신하지 않음)"
+                description = "GPS 백그라운드 유지용 무음 고정 알림"
                 setSound(null, null)
                 enableVibration(false)
                 setShowBadge(false)
@@ -55,7 +56,7 @@ object HudNotificationPublisher {
         ensureChannel(context)
         return NotificationCompat.Builder(context, SERVICE_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_map)
-            .setContentTitle("도보 GPS 추적 중")
+            .setContentTitle("GPS 길안내 추적 중")
             .setContentText(destinationName)
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setSilent(true)
@@ -64,7 +65,7 @@ object HudNotificationPublisher {
             .build()
     }
 
-    fun publish(context: Context, message: HudMessage): Boolean {
+    fun publish(context: Context, message: HudMessage, mapBitmap: Bitmap? = null): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
                 context,
@@ -75,18 +76,27 @@ object HudNotificationPublisher {
 
         ensureChannel(context)
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_map)
             .setContentTitle(message.title)
             .setContentText(message.body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(message.body.ifBlank { message.title }))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setSilent(true)
             .setOnlyAlertOnce(false)
             .setAutoCancel(true)
-            .build()
 
-        NotificationManagerCompat.from(context).notify(HUD_NOTIFICATION_ID, notification)
+        if (mapBitmap != null) {
+            builder.setStyle(
+                NotificationCompat.BigPictureStyle()
+                    .bigPicture(mapBitmap)
+                    .setBigContentTitle(message.title)
+                    .setSummaryText(message.body.ifBlank { null })
+            )
+        } else if (message.body.isNotBlank()) {
+            builder.setStyle(NotificationCompat.BigTextStyle().bigText(message.body))
+        }
+
+        NotificationManagerCompat.from(context).notify(HUD_NOTIFICATION_ID, builder.build())
         return true
     }
 }

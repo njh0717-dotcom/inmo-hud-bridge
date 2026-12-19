@@ -12,3 +12,8 @@
 *.aab
 *.keystore
 *.jks
+*.p12
+*.pfx
+*.pem
+secrets/
+app/fixed-signing.*

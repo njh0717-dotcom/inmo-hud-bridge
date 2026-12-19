@@ -95,7 +95,7 @@ class MainActivity : AppCompatActivity(), LocationListener {
             javaScriptEnabled = true
             domStorageEnabled = true
             cacheMode = WebSettings.LOAD_DEFAULT
-            userAgentString = "InmoHudBridge/0.4.2 (Android)"
+            userAgentString = "InmoHudBridge/0.5.0 (Android)"
         }
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -229,6 +229,7 @@ class MainActivity : AppCompatActivity(), LocationListener {
         }
 
         binding.btnTestHud.setOnClickListener { sendTestHud() }
+        binding.btnOpenMapApp.setOnClickListener { openKakaoMapRoute(manual = true) }
 
         binding.btnCenterMe.setOnClickListener {
             val loc = getBestLastKnownLocation()
@@ -405,6 +406,9 @@ class MainActivity : AppCompatActivity(), LocationListener {
                             action = TmapNavigationService.ACTION_START
                         }
                         ContextCompat.startForegroundService(this, intent)
+                        if (HudConfig.isAutoOpenMapAppEnabled(this)) {
+                            openKakaoMapRoute(manual = false)
+                        }
                     }
                 }
             } catch (e: Exception) {
@@ -415,6 +419,37 @@ class MainActivity : AppCompatActivity(), LocationListener {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * 카카오맵 앱(미설치 시 모바일 웹)으로 현재 모드 길찾기를 연다.
+     * 목적지: 선택된 POI 우선, 없으면 안내 중 경로의 마지막 지점.
+     */
+    private fun openKakaoMapRoute(manual: Boolean) {
+        val mode = HudConfig.getRouteMode(this)
+        val poi = selectedPoi
+        val route = TmapNavSession.activeRoute
+        val lastWp = route?.waypoints?.lastOrNull()
+        val endLat = poi?.lat ?: lastWp?.lat
+        val endLon = poi?.lon ?: lastWp?.lon
+        if (endLat == null || endLon == null) {
+            if (manual) {
+                Toast.makeText(this, "먼저 목적지를 선택하거나 안내를 시작해 주세요.", Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+        val loc = getBestLastKnownLocation()
+        val ok = ExternalMapLauncher.launchKakaoRoute(
+            context = this,
+            startLat = loc?.latitude,
+            startLon = loc?.longitude,
+            endLat = endLat,
+            endLon = endLon,
+            mode = mode
+        )
+        if (!ok) {
+            Toast.makeText(this, "카카오맵을 열 수 없습니다.", Toast.LENGTH_SHORT).show()
         }
     }
 

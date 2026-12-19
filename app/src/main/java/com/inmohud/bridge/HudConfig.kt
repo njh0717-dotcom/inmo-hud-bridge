@@ -83,6 +83,7 @@ object HudConfig {
     private const val KEY_HUD_ONE_LINE = "hud_one_line_summary"
     private const val KEY_HUD_DETAIL_TEXT = "hud_detail_text"
     private const val KEY_HUD_BIG_PICTURE = "hud_big_picture_map"
+    private const val KEY_AUTO_OPEN_MAP_APP = "auto_open_map_app"
 
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -146,6 +147,11 @@ object HudConfig {
     fun isBigPictureMapEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_HUD_BIG_PICTURE, false)
     fun setBigPictureMapEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_HUD_BIG_PICTURE, enabled).apply()
+    }
+
+    fun isAutoOpenMapAppEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_AUTO_OPEN_MAP_APP, true)
+    fun setAutoOpenMapAppEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_AUTO_OPEN_MAP_APP, enabled).apply()
     }
 
     fun getDebounceMs(context: Context): Long =

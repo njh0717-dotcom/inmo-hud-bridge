@@ -102,6 +102,11 @@ class SettingsActivity : AppCompatActivity() {
             HudConfig.setBigPictureMapEnabled(this, checked)
         }
 
+        binding.switchAutoOpenMapApp.isChecked = HudConfig.isAutoOpenMapAppEnabled(this)
+        binding.switchAutoOpenMapApp.setOnCheckedChangeListener { _, checked ->
+            HudConfig.setAutoOpenMapAppEnabled(this, checked)
+        }
+
         binding.btnLocationPermission.setOnClickListener {
             permissionLauncher.launch(
                 arrayOf(

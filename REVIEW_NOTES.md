@@ -103,3 +103,23 @@
 - 이미 설정을 저장한 기기(BigPicture를 켜 둔 경우)는 기본값 변경이 적용되지 않음 → 설정에서 직접 끄기 필요(덮어쓰기 설치 시 SharedPreferences 유지).
 - 외부 내비 알림(HudFormatter) 원문에 포함된 미지원 기호는 변환하지 않음(규칙에 매칭되는 방향어만 치환).
 - 실기기(INMO GO3) 표시는 CI로 검증 불가.
+
+## v0.5.0 (카카오맵 앱 길찾기 딥링크 연동) 검수 — 2026-12-20
+정적 검수만 수행(컴파일·단위 테스트는 GitHub Actions).
+
+### 변경
+- **AndroidManifest**: `<queries>`에 `<package net.daum.android.map>` + `VIEW / scheme=kakaomap` intent 추가(Android 11~15 패키지 가시성).
+- **ExternalMapLauncher.kt(신규)**: 모드→by 매핑(TMAP_WALK·KAKAO_WALK=foot, KAKAO_BIKE=bicycle, KAKAO_TRANSIT=publictransit). 순수 함수 `buildKakaoRouteUri`(`kakaomap://route?sp&ep&by`, 출발 좌표 없으면 sp 생략)·`buildKakaoWebFallbackUri`(`https://m.map.kakao.com/scheme/route?...`). `launchKakaoRoute`는 ACTION_VIEW로 앱 실행, `ActivityNotFoundException` 시 웹 폴백, 그 외 예외는 로그 후 false. 좌표는 `Locale.US` `%.6f`.
+- **설정 토글**: `HudConfig.isAutoOpenMapAppEnabled/setAutoOpenMapAppEnabled`(기본 true), 설정 화면 스위치 "HUD 시작 시 카카오맵 길찾기 자동 열기".
+- **MainActivity**: `startNavigation()`에서 `startForegroundService` 직후 자동 열기 ON이면 `openKakaoMapRoute(manual=false)`. 하단 버튼 4개(HUD 시작/지도앱/종료/테스트), 패딩 4dp·maxLines=1·minWidth 0으로 잘림 방지. `지도앱` 버튼은 선택 POI 우선, 없으면 안내 중 경로 마지막 지점을 목적지로 사용(둘 다 없으면 안내 토스트). 출발은 마지막 위치(없으면 sp 생략). OSM(Leaflet) 지도는 변경 없음.
+- **테스트**: ExternalMapLauncherTest(4개 모드 by, sp 생략, 웹 폴백).
+- versionCode 7 / versionName 0.5.0, UA·Pages·README 표기 0.5.0.
+
+### 확인 OK
+- FGS를 먼저 시작한 뒤 외부 앱을 띄우므로 5초 내 startForeground 규칙·위치 서비스 유지에 영향 없음. 순수 함수가 Android 클래스(Uri)에 의존하지 않아 JVM 단위 테스트 가능.
+- 레이아웃 ID 신규(btnOpenMapApp, switchAutoOpenMapApp)와 바인딩 사용처 일치. 서명키(.p12)·Secrets 변경 없음.
+
+### 알려진 한계
+- 카카오맵 `kakaomap://route` 스킴·웹 폴백 파라미터는 카카오맵 URL Scheme 문서 기준이며 실기기 동작은 CI로 검증 불가.
+- 자동 열기 시 INMO HUD 앱이 백그라운드로 가지만 FGS 위치 안내는 계속 동작. 카카오맵 자체 안내와 TMAP/카카오 REST 경로는 서로 독립(경로가 다를 수 있음).
+- 출발 위치는 마지막 알려진 위치라 오래됐을 수 있음.

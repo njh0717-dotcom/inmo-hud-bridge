@@ -167,6 +167,12 @@
                 android:layout_height="wrap_content"
                 android:text="주변 지도 이미지 첨부 (BigPictureStyle) (폰 알림창용 · INMO 미표시)" />
 
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchAutoOpenMapApp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="HUD 시작 시 카카오맵 길찾기 자동 열기" />
+
             <TextView
                 android:id="@+id/tvModeProfileInfo"
                 android:layout_width="match_parent"

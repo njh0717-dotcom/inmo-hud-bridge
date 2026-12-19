@@ -42,6 +42,7 @@
                 android:minWidth="56dp"
                 android:paddingHorizontal="12dp"
                 android:text="검색"
+                android:textColor="#FFFFFF"
                 android:textSize="13sp" />
 
             <Button
@@ -81,7 +82,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="34dp"
                     android:layout_marginEnd="8dp"
-                    android:text="카카오 도보"
+                    android:text="카·도보"
                     android:textSize="12sp" />
 
                 <RadioButton
@@ -89,14 +90,14 @@
                     android:layout_width="wrap_content"
                     android:layout_height="34dp"
                     android:layout_marginEnd="8dp"
-                    android:text="카카오 자전거"
+                    android:text="카·자전거"
                     android:textSize="12sp" />
 
                 <RadioButton
                     android:id="@+id/rbKakaoTransit"
                     android:layout_width="wrap_content"
                     android:layout_height="34dp"
-                    android:text="카카오 대중교통"
+                    android:text="카·대중교통"
                     android:textSize="12sp" />
             </RadioGroup>
         </HorizontalScrollView>
@@ -174,6 +175,7 @@
                 android:layout_marginEnd="4dp"
                 android:layout_weight="1.2"
                 android:text="HUD 시작"
+                android:textColor="#FFFFFF"
                 android:textSize="13sp" />
 
             <Button

@@ -65,3 +65,21 @@
 - 앱 재진입(onResume) 시 진행 중 경로를 지도에 다시 그리며 fitBounds가 실행됨.
 - 서비스가 권한 없이 시작되면 startForeground 없이 종료(Activity 사전 권한 검사에 의존, v0.3과 동일).
 - 지도 타일(CARTO)·Leaflet은 CDN 의존: 오프라인이면 안내 배너만 표시. 카카오 REST 라우팅/정적지도 엔드포인트는 여전히 미검증.
+
+## v0.4.1 (지도 타일 긴급 패치) 검수 — 2026-12-19
+정적 검수만 수행(컴파일·테스트는 GitHub Actions).
+
+### 변경
+- map.html: CARTO 타일 → OSM 표준 타일 `https://tile.openstreetmap.org/{z}/{x}/{y}.png`(maxZoom 19, attribution "&copy; OpenStreetMap contributors", subdomains/{r} 제거).
+- MainActivity: `loadUrl(file:///android_asset/...)` → `assets.open("map.html")`로 읽어 `loadDataWithBaseURL("https://njh0717-dotcom.github.io/inmo-hud-bridge/", ...)`. 읽기 실패 시 로그 + 안내 문구. User-Agent 0.4.1.
+- activity_main.xml: 라디오 라벨 단축(TMAP 도보/카·도보/카·자전거/카·대중교통), btnSearchPoi·btnStartTmapNav textColor #FFFFFF.
+- build.gradle.kts: versionCode 5, versionName 0.4.1. Pages/README 표기도 v0.4.1.
+
+### 확인 OK
+- https baseURL이라 Referer가 https로 전송되며 mixed content 없음(Leaflet·타일 모두 https). 초기 loadData는 shouldOverrideUrlLoading을 타지 않고, 이후 http(s) 링크 클릭만 외부 브라우저로 위임됨(v0.4 수정 유지). file 접근 불필요.
+- onPageFinished/mapLoaded 흐름·JS 브리지 함수 호출 경로는 변경 없음. 레이아웃 ID 변경 없음(텍스트·색상만), versionCode 단조 증가.
+- 서명키/Secrets 변경 없음, 민감 정보 없음.
+
+### 알려진 한계
+- OSM 공용 타일 서버는 사용 정책상 대량·상업 이용이 제한됨(개인 사용 수준은 가능, UA/Referer 필수). 트래픽이 늘면 타일 제공업체 전환 필요.
+- 실기기에서 타일 표시는 CI로 검증 불가 → 설치 후 확인 필요.

@@ -73,7 +73,7 @@ jobs:
           <head>
             <meta charset="utf-8" />
             <meta name="viewport" content="width=device-width, initial-scale=1" />
-            <title>INMO HUD Bridge v0.4 (지도 메인 + 모드별 자동 알림) APK</title>
+            <title>INMO HUD Bridge v0.4.1 (지도 메인 + 모드별 자동 알림) APK</title>
             <style>
               body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 24px; display: flex; justify-content: center; }
               .card { max-width: 480px; width: 100%; background: #1e293b; border-radius: 16px; padding: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); }
@@ -86,7 +86,7 @@ jobs:
           </head>
           <body>
             <div class="card">
-              <h1>INMO HUD Bridge v0.4</h1>
+              <h1>INMO HUD Bridge v0.4.1</h1>
               <p>메인 화면에서 실시간 지도·경로·장소 검색을 바로 확인하고, 도보·자전거·대중교통별 알림 거리와 연속 교차로 쿨다운을 자동 적용합니다.</p>
               <div class="meta">
                 빌드 시각: ${BUILD_TIME}<br />

@@ -95,7 +95,7 @@ class MainActivity : AppCompatActivity(), LocationListener {
             javaScriptEnabled = true
             domStorageEnabled = true
             cacheMode = WebSettings.LOAD_DEFAULT
-            userAgentString = "InmoHudBridge/0.4 (Android)"
+            userAgentString = "InmoHudBridge/0.4.1 (Android)"
         }
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -115,7 +115,24 @@ class MainActivity : AppCompatActivity(), LocationListener {
                 syncMapWithCurrentState()
             }
         }
-        webView.loadUrl("file:///android_asset/map.html")
+        // file:// Referer를 OSM 타일 서버가 차단하므로 https baseURL로 HTML을 직접 로드
+        val html = try {
+            assets.open("map.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } catch (e: Exception) {
+            InspectorLogStore.appendSimple("map.html 로드 실패: ${e.message}")
+            null
+        }
+        if (html != null) {
+            webView.loadDataWithBaseURL(
+                "https://njh0717-dotcom.github.io/inmo-hud-bridge/",
+                html,
+                "text/html",
+                "UTF-8",
+                null
+            )
+        } else {
+            binding.tvNavState.text = "지도 화면을 불러오지 못했습니다."
+        }
     }
 
     override fun onResume() {

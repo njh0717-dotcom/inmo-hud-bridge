@@ -6,8 +6,12 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,10 +21,18 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.inmohud.bridge.databinding.ActivitySettingsBinding
+import java.util.concurrent.Executors
 
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySettingsBinding
+    private val ioExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var testVoice: VoiceGuide? = null
+    private val releaseTestVoice = Runnable {
+        testVoice?.shutdown()
+        testVoice = null
+    }
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -71,11 +83,19 @@ class SettingsActivity : AppCompatActivity() {
         super.onPause()
     }
 
+    override fun onDestroy() {
+        mainHandler.removeCallbacks(releaseTestVoice)
+        releaseTestVoice.run()
+        ioExecutor.shutdownNow()
+        super.onDestroy()
+    }
+
     private fun setupControls() {
         binding.btnBackToMap.setOnClickListener { finish() }
 
         binding.etTmapKey.setText(HudConfig.getTmapAppKey(this))
         binding.etKakaoKey.setText(HudConfig.getKakaoRestKey(this))
+        binding.etKakaoJsKey.setText(HudConfig.getKakaoJsKey(this))
 
         binding.btnSaveTmapKey.setOnClickListener {
             HudConfig.setTmapAppKey(this, binding.etTmapKey.text.toString())
@@ -86,6 +106,32 @@ class SettingsActivity : AppCompatActivity() {
             HudConfig.setKakaoRestKey(this, binding.etKakaoKey.text.toString())
             Toast.makeText(this, "카카오 REST API Key를 저장했습니다.", Toast.LENGTH_SHORT).show()
         }
+
+        binding.btnSaveKakaoJsKey.setOnClickListener {
+            HudConfig.setKakaoJsKey(this, binding.etKakaoJsKey.text.toString())
+            Toast.makeText(this, "카카오 JavaScript 키를 저장했습니다. 지도 화면으로 돌아가면 지도를 다시 불러옵니다.", Toast.LENGTH_LONG).show()
+        }
+
+        // HUD 갱신 모드
+        when (HudConfig.getRefreshMode(this)) {
+            HudRefreshMode.ADAPTIVE -> binding.rbRefreshAdaptive.isChecked = true
+            HudRefreshMode.AGGRESSIVE -> binding.rbRefreshAggressive.isChecked = true
+        }
+        binding.tvModeProfileInfo.text = GuidancePolicy.describe()
+        binding.rgRefreshMode.setOnCheckedChangeListener { _, checkedId ->
+            val mode = if (checkedId == R.id.rbRefreshAggressive) HudRefreshMode.AGGRESSIVE else HudRefreshMode.ADAPTIVE
+            HudConfig.setRefreshMode(this, mode)
+        }
+
+        // 음성 안내
+        binding.switchTts.isChecked = HudConfig.isTtsEnabled(this)
+        binding.switchTts.setOnCheckedChangeListener { _, checked ->
+            HudConfig.setTtsEnabled(this, checked)
+        }
+        binding.btnTestTts.setOnClickListener { playTestVoice() }
+
+        // HUD 테스트 (메인 화면에서 이동)
+        binding.btnTestHud.setOnClickListener { sendTestHud() }
 
         binding.switchOneLineSummary.isChecked = HudConfig.isOneLineSummaryEnabled(this)
         binding.switchOneLineSummary.setOnCheckedChangeListener { _, checked ->
@@ -152,6 +198,73 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         binding.btnClearLog.setOnClickListener { InspectorLogStore.clear() }
+    }
+
+    private fun playTestVoice() {
+        mainHandler.removeCallbacks(releaseTestVoice)
+        testVoice?.shutdown()
+        val voice = VoiceGuide(this)
+        testVoice = voice
+        voice.speak(GuidancePhrases.TEST, urgent = true)
+        // 발화 후 TTS 해제 및 오디오 포커스 반환
+        mainHandler.postDelayed(releaseTestVoice, 6_000L)
+    }
+
+    private fun sendTestHud() {
+        val useOneLine = HudConfig.isOneLineSummaryEnabled(this)
+        val useDetail = HudConfig.isDetailTextEnabled(this)
+        val useMap = HudConfig.isBigPictureMapEnabled(this)
+        val mode = HudConfig.getRouteMode(this)
+
+        val title = if (useOneLine) "▲ 50m → ▶ 우회전 → ◎도착" else "▶ 50m 앞 우회전"
+        val body = if (useDetail) "수송로 방면 (테스트 · ${mode.label})" else ""
+        val sample = HudMessage(title = title, body = body)
+
+        val loc = getBestLastKnownLocation()
+        val lat = loc?.latitude ?: 35.9677
+        val lon = loc?.longitude ?: 126.7366
+
+        try {
+            ioExecutor.execute {
+                val bitmap = if (useMap) {
+                    try {
+                        val kakaoKey = HudConfig.getKakaoRestKey(this)
+                        val tmapKey = HudConfig.getTmapAppKey(this)
+                        when {
+                            mode.usesKakao && kakaoKey.isNotBlank() -> KakaoApiClient.fetchStaticMapBitmap(kakaoKey, lat, lon)
+                            tmapKey.isNotBlank() -> TmapApiClient.fetchStaticMapBitmap(tmapKey, lat, lon)
+                            kakaoKey.isNotBlank() -> KakaoApiClient.fetchStaticMapBitmap(kakaoKey, lat, lon)
+                            else -> null
+                        }
+                    } catch (_: Throwable) {
+                        null
+                    }
+                } else {
+                    null
+                }
+
+                val sent = HudNotificationPublisher.publish(this, sample, bitmap)
+                runOnUiThread {
+                    if (isDestroyed || isFinishing) return@runOnUiThread
+                    val mapTag = if (bitmap != null) " (지도 포함)" else ""
+                    val msg = if (sent) "테스트 HUD 알림을 전송했습니다$mapTag." else "위의 '알림 권한'을 먼저 허용해 주세요."
+                    Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+                }
+            }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+        }
+    }
+
+    private fun getBestLastKnownLocation(): Location? {
+        if (!hasLocationPermission()) return null
+        val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        return listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).mapNotNull { provider ->
+            try {
+                lm.getLastKnownLocation(provider)
+            } catch (_: SecurityException) {
+                null
+            }
+        }.maxByOrNull { it.time }
     }
 
     private fun hasLocationPermission(): Boolean {

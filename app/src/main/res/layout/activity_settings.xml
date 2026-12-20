@@ -1,15 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/rootSettings"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/page_bg"
     android:orientation="vertical">
 
     <LinearLayout
         android:id="@+id/settingsHeader"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/colorSurface"
+        android:background="@color/card_white"
         android:elevation="4dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
@@ -18,21 +20,24 @@
 
         <Button
             android:id="@+id/btnBackToMap"
-            style="?attr/materialButtonOutlinedStyle"
+            style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="40dp"
             android:minWidth="0dp"
             android:paddingHorizontal="12dp"
             android:text="← 지도로"
-            android:textSize="13sp" />
+            android:textColor="@color/kakao_blue"
+            android:textSize="14sp"
+            android:textStyle="bold" />
 
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
+            android:layout_marginStart="8dp"
             android:layout_weight="1"
-            android:text="설정 · API 키 · HUD 옵션"
-            android:textSize="16sp"
+            android:text="설정"
+            android:textColor="@color/ink"
+            android:textSize="18sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -40,6 +45,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
+        android:clipToPadding="false"
         android:padding="16dp">
 
         <LinearLayout
@@ -47,231 +53,481 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/tvStatus"
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="#1A0F766E"
-                android:padding="12dp"
-                android:text="권한 상태 확인 중..."
-                android:textSize="13sp" />
+                android:layout_marginTop="0dp"
+                app:cardBackgroundColor="@color/card_white"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="2dp"
+                app:strokeWidth="0dp">
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:orientation="horizontal">
-
-                <Button
-                    android:id="@+id/btnLocationPermission"
-                    android:layout_width="0dp"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="4dp"
-                    android:layout_weight="1"
-                    android:text="위치 권한" />
+                    android:orientation="vertical"
+                    android:padding="16dp">
 
-                <Button
-                    android:id="@+id/btnPostPermission"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="4dp"
-                    android:layout_weight="1"
-                    android:text="알림 권한" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="권한 상태"
+                        android:textColor="@color/ink"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
 
-                <Button
-                    android:id="@+id/btnNotificationAccess"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="4dp"
-                    android:layout_weight="1"
-                    android:text="알림 접근" />
-            </LinearLayout>
+                    <TextView
+                        android:id="@+id/tvStatus"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/bg_banner"
+                        android:padding="12dp"
+                        android:text="권한 상태 확인 중..."
+                        android:textColor="@color/ink"
+                        android:textSize="13sp" />
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text="1. API 키 설정 (기기 내부에만 저장)"
-                android:textSize="15sp"
-                android:textStyle="bold" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:orientation="horizontal">
+                        <Button
+                            android:id="@+id/btnLocationPermission"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="4dp"
+                            android:layout_weight="1"
+                            android:text="위치 권한" />
 
-                <EditText
-                    android:id="@+id/etTmapKey"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:hint="TMAP App Key (도보)"
-                    android:inputType="textPassword"
-                    android:singleLine="true" />
+                        <Button
+                            android:id="@+id/btnPostPermission"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginHorizontal="4dp"
+                            android:layout_weight="1"
+                            android:text="알림 권한" />
 
-                <Button
-                    android:id="@+id/btnSaveTmapKey"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:text="저장" />
-            </LinearLayout>
+                        <Button
+                            android:id="@+id/btnNotificationAccess"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:text="알림 접근" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:orientation="horizontal">
-
-                <EditText
-                    android:id="@+id/etKakaoKey"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:hint="카카오 REST API Key (도보·자전거·대중교통)"
-                    android:inputType="textPassword"
-                    android:singleLine="true" />
-
-                <Button
-                    android:id="@+id/btnSaveKakaoKey"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:text="저장" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text="2. HUD 알림 표시 커스텀 (자유 ON/OFF)"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/switchOneLineSummary"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="한 줄 텍스트 경로 요약 (예: ▲ 40m → ▶ 우회전 → ◎도착)" />
-
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/switchDetailText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="상세 텍스트 안내 (도로명·거리·정류장)" />
-
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/switchBigPictureMap"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="주변 지도 이미지 첨부 (BigPictureStyle) (폰 알림창용 · INMO 미표시)" />
-
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/switchAutoOpenMapApp"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="HUD 시작 시 카카오맵 길찾기 자동 열기" />
-
-            <TextView
-                android:id="@+id/tvModeProfileInfo"
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:background="#12000000"
-                android:padding="10dp"
-                android:text="모드별 자동 알림 기준:\n• 도보: 예비 60m / 직전 22m / 통과 16m / 쿨다운 6초\n• 자전거: 예비 140m / 직전 45m / 통과 28m / 쿨다운 9초\n• 대중교통: 예비 350m / 직전 130m / 통과 48m / 쿨다운 15초"
-                android:textSize="12sp" />
+                app:cardBackgroundColor="@color/card_white"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="2dp"
+                app:strokeWidth="0dp">
 
-            <TextView
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="API 키"
+                        android:textColor="@color/ink"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <EditText
+                            android:id="@+id/etTmapKey"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:hint="TMAP App Key (도보)"
+                            android:inputType="textPassword"
+                            android:singleLine="true"
+                            android:textSize="14sp" />
+
+                        <Button
+                            android:id="@+id/btnSaveTmapKey"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:text="저장" />
+                    </LinearLayout>
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <EditText
+                            android:id="@+id/etKakaoKey"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:hint="카카오 REST API Key (검색·도보·자전거·대중교통)"
+                            android:inputType="textPassword"
+                            android:singleLine="true"
+                            android:textSize="14sp" />
+
+                        <Button
+                            android:id="@+id/btnSaveKakaoKey"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:text="저장" />
+                    </LinearLayout>
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <EditText
+                            android:id="@+id/etKakaoJsKey"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:hint="카카오 JavaScript 키 (지도 표시용)"
+                            android:inputType="textPassword"
+                            android:singleLine="true"
+                            android:textSize="14sp" />
+
+                        <Button
+                            android:id="@+id/btnSaveKakaoJsKey"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:text="저장" />
+                    </LinearLayout>
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="키는 이 기기에만 저장되며 로그·백업·저장소에 남지 않습니다. JavaScript 키를 쓰려면 카카오 개발자 콘솔 > 플랫폼 > Web 도메인에 https://njh0717-dotcom.github.io 를 등록하세요. 키가 비었거나 로드에 실패하면 OpenFreeMap 벡터 지도로 자동 전환됩니다."
+                        android:textColor="@color/gray_text"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
-                android:text="3. 보조 알림 브리지 (OsmAnd · 대중교통 승하차)"
-                android:textSize="15sp"
-                android:textStyle="bold" />
+                android:layout_marginTop="12dp"
+                app:cardBackgroundColor="@color/card_white"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="2dp"
+                app:strokeWidth="0dp">
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/switchBridgeEnabled"
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="지도 · 연동"
+                        android:textColor="@color/ink"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switchOneLineSummary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="한 줄 텍스트 경로 요약 (예: ▲ 40m → ▶ 우회전 → ◎도착)"
+                        android:textSize="14sp" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switchDetailText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="상세 텍스트 안내 (도로명·거리·정류장)"
+                        android:textSize="14sp" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switchBigPictureMap"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="주변 지도 이미지 첨부 (BigPictureStyle) (폰 알림창용 · INMO 미표시)"
+                        android:textSize="14sp" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switchAutoOpenMapApp"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="HUD 시작 시 카카오맵 길찾기 자동 열기 (기본 OFF)"
+                        android:textSize="14sp" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switchBridgeEnabled"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="외부 지도 앱 알림 정제 활성화 (OsmAnd · 대중교통 승하차)"
+                        android:textSize="14sp" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <CheckBox
+                            android:id="@+id/cbOsmAnd"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="OsmAnd" />
+
+                        <CheckBox
+                            android:id="@+id/cbNaverMap"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="네이버 지도" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <CheckBox
+                            android:id="@+id/cbKakaoMap"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="카카오맵" />
+
+                        <CheckBox
+                            android:id="@+id/cbTmap"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="티맵 앱" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="외부 지도 앱 알림 정제 활성화" />
+                android:layout_marginTop="12dp"
+                app:cardBackgroundColor="@color/card_white"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="2dp"
+                app:strokeWidth="0dp">
 
-            <LinearLayout
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="HUD 갱신 모드"
+                        android:textColor="@color/ink"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <RadioGroup
+                        android:id="@+id/rgRefreshMode"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:orientation="vertical">
+
+                        <RadioButton
+                            android:id="@+id/rbRefreshAdaptive"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="절전 적응형(기본)"
+                            android:textSize="14sp" />
+
+                        <RadioButton
+                            android:id="@+id/rbRefreshAggressive"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="초행길 적극 모드"
+                            android:textSize="14sp" />
+                    </RadioGroup>
+                    <TextView
+                        android:id="@+id/tvModeProfileInfo"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="모드별 기준 불러오는 중..."
+                        android:textColor="@color/gray_text"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal">
+                android:layout_marginTop="12dp"
+                app:cardBackgroundColor="@color/card_white"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="2dp"
+                app:strokeWidth="0dp">
 
-                <CheckBox
-                    android:id="@+id/cbOsmAnd"
-                    android:layout_width="0dp"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="OsmAnd" />
+                    android:orientation="vertical"
+                    android:padding="16dp">
 
-                <CheckBox
-                    android:id="@+id/cbNaverMap"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="네이버 지도" />
-            </LinearLayout>
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="음성 안내"
+                        android:textColor="@color/ink"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
 
-            <LinearLayout
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switchTts"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="음성 안내 (TTS) — 핵심 시점에만 짧게 안내"
+                        android:textSize="14sp" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="Android 기본 TextToSpeech(한국어)를 사용하며 음악·영상 재생 중에는 볼륨을 낮춰(덕킹) 안내합니다. 도보 50/15m, 자전거 120/30m, 대중교통 300/50m, 회전 직후, 경로 이탈, 도착에 발화합니다."
+                        android:textColor="@color/gray_text"
+                        android:textSize="12sp" />
+                    <Button
+                        android:id="@+id/btnTestTts"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="음성 테스트" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal">
+                android:layout_marginTop="12dp"
+                app:cardBackgroundColor="@color/card_white"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="2dp"
+                app:strokeWidth="0dp">
 
-                <CheckBox
-                    android:id="@+id/cbKakaoMap"
-                    android:layout_width="0dp"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="카카오맵" />
+                    android:orientation="vertical"
+                    android:padding="16dp">
 
-                <CheckBox
-                    android:id="@+id/cbTmap"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="티맵 앱" />
-            </LinearLayout>
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="HUD 테스트"
+                        android:textColor="@color/ink"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
 
-            <LinearLayout
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="INMO GO3 알림으로 테스트 HUD 메시지를 보냅니다."
+                        android:textColor="@color/gray_text"
+                        android:textSize="12sp" />
+                    <Button
+                        android:id="@+id/btnTestHud"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="HUD 테스트 알림 보내기" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:orientation="horizontal">
+                android:layout_marginTop="12dp"
+                app:cardBackgroundColor="@color/card_white"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="2dp"
+                app:strokeWidth="0dp">
 
-                <Button
-                    android:id="@+id/btnCopyLog"
-                    android:layout_width="0dp"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    android:text="로그 복사" />
+                    android:orientation="vertical"
+                    android:padding="16dp">
 
-                <Button
-                    android:id="@+id/btnClearLog"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
-                    android:text="로그 지우기" />
-            </LinearLayout>
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="인스펙터 로그"
+                        android:textColor="@color/ink"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/tvInspectorLog"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:background="#12000000"
-                android:fontFamily="monospace"
-                android:minHeight="160dp"
-                android:padding="10dp"
-                android:text="로그가 여기 표시됩니다."
-                android:textIsSelectable="true"
-                android:textSize="12sp" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btnCopyLog"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:text="로그 복사" />
+
+                        <Button
+                            android:id="@+id/btnClearLog"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:text="로그 지우기" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvInspectorLog"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:background="#0F000000"
+                        android:fontFamily="monospace"
+                        android:minHeight="160dp"
+                        android:padding="10dp"
+                        android:text="로그가 여기 표시됩니다."
+                        android:textColor="@color/ink"
+                        android:textIsSelectable="true"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

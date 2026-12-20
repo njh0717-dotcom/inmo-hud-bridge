@@ -4,7 +4,9 @@ import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
@@ -20,6 +22,8 @@ object HudNotificationPublisher {
 
     private const val HUD_NOTIFICATION_ID = 1001
     const val SERVICE_NOTIFICATION_ID = 2001
+    private const val REQUEST_STOP_NAVIGATION = 3001
+    private const val REQUEST_OPEN_APP = 3002
 
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -54,6 +58,24 @@ object HudNotificationPublisher {
 
     fun buildServiceKeepAliveNotification(context: Context, destinationName: String): Notification {
         ensureChannel(context)
+        // 알림창을 드래그(확장)하면 보이는 '안내 종료' 액션: GPS·TTS·포그라운드 서비스 즉시 종료
+        val stopIntent = Intent(context, TmapNavigationService::class.java).apply {
+            action = TmapNavigationService.ACTION_STOP_NAVIGATION
+        }
+        val stopPending = PendingIntent.getService(
+            context,
+            REQUEST_STOP_NAVIGATION,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val openPending = PendingIntent.getActivity(
+            context,
+            REQUEST_OPEN_APP,
+            Intent(context, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         return NotificationCompat.Builder(context, SERVICE_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_map)
             .setContentTitle("GPS 길안내 추적 중")
@@ -62,6 +84,8 @@ object HudNotificationPublisher {
             .setSilent(true)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setContentIntent(openPending)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "안내 종료", stopPending)
             .build()
     }
 

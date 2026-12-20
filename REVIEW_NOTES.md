@@ -123,3 +123,31 @@
 - 카카오맵 `kakaomap://route` 스킴·웹 폴백 파라미터는 카카오맵 URL Scheme 문서 기준이며 실기기 동작은 CI로 검증 불가.
 - 자동 열기 시 INMO HUD 앱이 백그라운드로 가지만 FGS 위치 안내는 계속 동작. 카카오맵 자체 안내와 TMAP/카카오 REST 경로는 서로 독립(경로가 다를 수 있음).
 - 출발 위치는 마지막 알려진 위치라 오래됐을 수 있음.
+
+## v0.6.0 (카카오맵 Web 지도 + OpenFreeMap 폴백 · 카카오맵 스타일 UI · 적응형 HUD · TTS · 알림 종료 버튼) 검수 — 2026-12-21
+정적 검수(Claude Sonnet) + 컨테이너 로컬 검증(JDK17/Kotlin 2.0.21/Gradle 8.9/Android SDK 35로 `testDebugUnitTest assembleDebug` 실행: 49 테스트 통과, APK versionCode 8 / versionName 0.6.0). 최종 검증은 GitHub Actions.
+
+### 변경
+- **지도(assets/map.html 전면 교체)**: 카카오맵 Web SDK(`dapi.kakao.com/v2/maps/sdk.js?appkey=…&autoload=false`) 어댑터 — 출발/도착 핀, 굵은 블루 경로선(#2563EB, 7px) + 진한 테두리(#1E3A8A, 11px), 현재 위치 파란 점. 키가 비었거나 SDK 로드 실패/8초 초과/타일 10초 내 미로드 시 **MapLibre GL JS 4.7.1 + OpenFreeMap bright 벡터 스타일**로 자동 폴백(내 위치·목적지·경로·강조 지점 상태를 그대로 재적용). OSM 래스터(Leaflet)는 제거. 엔진 상태는 `InmoBridge.onMapEngine(engine, reason)`(화이트리스트 검증, 키 미포함)로 로그/토스트.
+- **MapHtmlBuilder**: `/*INMO_CFG*/{}` 자리에 `JSONObject`로 직렬화한 키 주입(`</script>` 탈출 방지 테스트). MainActivity는 `loadDataWithBaseURL("https://njh0717-dotcom.github.io/", …)`. **리로드 방지**: 키 해시가 바뀐 경우에만 재로드, `configChanges`(회전 등)로 액티비티 재생성 자체를 차단, `launchMode=singleTop`, 안내 종료·복귀 시 오래된 경로 오버레이만 정리.
+- **UI 리디자인**: 풀스크린 WebView + 플로팅 검색바 카드(16dp, 그림자; 입력·검색·톱니바퀴), 알약 칩 4종(선택 #2563EB / 미선택 반투명 흰색), 검색 결과 플로팅 카드(장소명 굵게+주소 회색, 선택 시 접힘), 원형 내 위치 FAB, 상단 24dp 라운드 바텀 카드(예상 소요시간 26sp Bold #2563EB · 거리 · 도착 예정 / 대기: `HUD 안내 시작`+`지도앱` / 안내 중: 다음 회전 배너 + 코랄 `안내 종료`). POI 선택 시 경로를 미리 계산해 ETA를 보여 주고(2분 이내 재사용) 시작 버튼은 그 경로로 안내를 시작. SettingsActivity는 권한/API 키/지도·연동/HUD 갱신 모드/음성 안내/HUD 테스트/로그 카드로 재구성, `테스트` 버튼은 메인에서 설정으로 이동. 테마는 Material3 Light(카카오 블루 primary).
+- **설정 추가**: 카카오 JavaScript 키(기기 SharedPreferences, `allowBackup=false` 유지), HUD 갱신 모드(절전 적응형 기본 / 초행길 적극), 음성 안내 토글(기본 ON) + 음성 테스트.
+- **자동 열기 기본 OFF**: `isAutoOpenMapAppEnabled` 기본값 false. `지도앱` 수동 버튼·설정 토글 유지.
+- **ETA**: TMAP `totalTime`, 카카오 `totalTime`(+`duration`/`time` 대체 키) 파싱. 응답에 값이 없으면 경로선 길이·도보 4.5km/h·자전거 15km/h로 보정(대중교통은 추정하지 않고 거리만 표시). `EtaFormatter`: `18분`/`1시간 5분`, `1.3km`, `오후 2:45 도착`.
+- **GuidancePolicy/GuidanceTracker(신규 순수 로직)**: 접근 카운트다운(도보 80→50→30→15 / 자전거 200→120→60→30 / 대중교통 500→300→150→50), 적극 모드(25m·25초 / 60m·20초 / 150m·25초), 이탈 임계(30/40/100m, 연속 2 fix 확인, 정확도 > 임계치 fix 제외, 60초 쿨다운), 정지 억제(직전 알림 위치 대비 10m 미만이면 주기 알림 생략). `TmapNavEngine`은 `emitStepAlerts=false`로 통과·도착 진행만 맡고 알림 타이밍은 트래커가 담당(기존 알림 로직은 기본값 true로 보존·기존 테스트 통과). 웨이포인트 통과 거리를 모드별 10/18/30m로 낮춰 마지막 임계치(15/30/50m)가 통과 판정보다 먼저 발화.
+- **TTS**: `VoiceGuide`(Android `TextToSpeech`, `Locale.KOREAN`, `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`, `USAGE_ASSISTANCE_NAVIGATION_GUIDANCE`; 발화 종료 시 포커스 반환, 한국어 데이터 없으면 로그 후 비활성). 화면 카운트다운과 분리해 도보 50/15m·자전거 120/30m·대중교통 300/50m·회전 직후·이탈·도착만 발화. `TtsDeduper`(동일 문구 10초, 일반 발화 2초 간격). 안내 종료 시 TTS 중지·해제·포커스 반환(도착 시에만 마지막 발화를 위해 4.5초 뒤 해제). 매니페스트 `<queries>`에 `TTS_SERVICE` 추가(Android 11+ 가시성).
+- **알림창 '안내 종료'**: 포그라운드 알림에 `NotificationCompat.Action`(PendingIntent.getService, `ACTION_STOP_NAVIGATION`, FLAG_IMMUTABLE) + 본문 탭 시 앱 열기. 서비스는 이 액션을 `startForeground` 이전에 처리해 GPS·TTS·FGS를 즉시 종료하고 `TmapNavSession.setNavigating(false)`로 MainActivity를 동기화(알림/메인/도착 모두 같은 경로).
+- 버전: versionCode 8 / versionName 0.6.0, WebView User-Agent·Pages 제목/본문·README 0.6.0.
+- **테스트(신규 36개, 총 49개)**: GuidancePolicyTest, GuidanceTrackerTest(카운트다운 1회 발화, 진입 시점 보정, 적응형 주기 없음, 적극 거리/시간 갱신, 정지 억제, 이탈 확인·쿨다운·복귀·저정확도, 회전 직후 음성, 자전거/대중교통 임계), RouteGeometryTest, EtaFormatterTest(ETA/파서 보정 포함), GuidancePhrasesTest(TTS 필터), MapHtmlBuilderTest.
+
+### 확인 OK
+- 서명키(.p12)·GitHub Secrets·build.yml 서명 단계 무변경. 키/토큰 하드코딩 없음(`appkey=`는 런타임 조립 코드만). 키는 로그·커밋에 없음; JS 키는 HTML 문자열 메모리에만 존재.
+- 기존 INMO GO3 호환 기호(▲ ▶ ◀ ▼ → ◎도착 [횡단] [버스] [지하철])와 BigPictureStyle 기본 OFF 유지(`buildStepMessage` 재사용).
+- map.html 스크립트 `node --check` 통과 + 스텁 하네스로 (키 없음 → MapLibre / 카카오 성공 / SDK 실패 → 폴백 및 상태 재적용) 3경로 확인.
+- 정지 억제는 반복 갱신(주기 알림)에만 적용. 접근 임계치 알림·이탈·도착은 1회성/안전 알림이라 억제하지 않음.
+
+### 알려진 한계
+- 카카오 JS SDK는 카카오 개발자 콘솔 > 플랫폼 > Web에 `https://njh0717-dotcom.github.io`를 등록해야 동작(미등록 시 타일 10초 미로드 → OpenFreeMap 폴백). MapLibre는 WebGL 필요.
+- 카카오 REST 길찾기(도보/자전거/대중교통) 응답 스키마는 공식 문서화가 불완전해 기존대로 미검증(대체 키·보정 로직으로 완화).
+- 이미 자동 열기 토글을 저장한 기기는 이전 값 유지(기본값은 미설정 기기에만 적용). 권한·TTS 음성 데이터·INMO GO3 표시·알림 액션 노출(IMPORTANCE_MIN 채널은 확장 시에만 표시)은 실기기 확인 필요.
+- 터널·지하철 구간 GPS 불량 시 이탈 경고가 늦거나 누락될 수 있음(저정확도 fix 제외 정책).

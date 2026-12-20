@@ -1,7 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.InmoHudBridge" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">#0F766E</item>
-        <item name="colorSecondary">#14B8A6</item>
+    <style name="Theme.InmoHudBridge" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/kakao_blue</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorSecondary">@color/kakao_blue_dark</item>
+        <item name="android:windowBackground">@color/page_bg</item>
+        <item name="android:textColorPrimary">@color/ink</item>
+    </style>
+
+    <!-- 하단 바텀 카드: 상단만 24dp 라운드 -->
+    <style name="ShapeAppearance.InmoBottomCard" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">24dp</item>
+        <item name="cornerSizeTopRight">24dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
     </style>
 </resources>

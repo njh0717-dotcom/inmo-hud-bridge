@@ -34,8 +34,8 @@ object KakaoRouteParser {
         val routeObj = root.optJSONObject("route")
             ?: throw IllegalArgumentException("카카오맵 응답에 route가 없습니다.")
         val rProps = routeObj.optJSONObject("properties") ?: JSONObject()
-        val totalDistance = rProps.optInt("totalDistance", 0)
-        val totalTime = rProps.optInt("totalTime", 0)
+        val totalDistance = rProps.optInt("totalDistance", rProps.optInt("distance", 0))
+        val totalTime = rProps.optInt("totalTime", rProps.optInt("duration", rProps.optInt("time", 0)))
 
         val legs = routeObj.optJSONArray("legs")
             ?: throw IllegalArgumentException("카카오맵 응답에 legs가 없습니다.")
@@ -118,9 +118,13 @@ object KakaoRouteParser {
             waypoints.map { RoutePoint(it.lat, it.lon) }
         }
 
+        // v0.6.0: 응답에 거리/시간이 없으면 경로선 길이·모드별 평균 속도로 보정
+        val distance = if (totalDistance > 0) totalDistance else EtaFormatter.pathLengthMeters(finalPath)
+        val seconds = if (totalTime > 0) totalTime else EtaFormatter.estimateSeconds(mode, distance)
+
         return TmapPedestrianRoute(
-            totalDistanceMeters = totalDistance,
-            totalTimeSeconds = totalTime,
+            totalDistanceMeters = distance,
+            totalTimeSeconds = seconds,
             destinationName = destinationName,
             waypoints = waypoints,
             mode = mode,
@@ -143,8 +147,8 @@ object KakaoRouteParser {
 
         val firstRoute = routes.getJSONObject(0)
         val rProps = firstRoute.optJSONObject("properties") ?: JSONObject()
-        val totalDistance = rProps.optInt("totalDistance", 0)
-        val totalTime = rProps.optInt("totalTime", 0)
+        val totalDistance = rProps.optInt("totalDistance", rProps.optInt("distance", 0))
+        val totalTime = rProps.optInt("totalTime", rProps.optInt("duration", rProps.optInt("time", 0)))
         val transfers = rProps.optInt("transfers", 0)
 
         val steps = firstRoute.optJSONArray("steps")
@@ -237,8 +241,10 @@ object KakaoRouteParser {
         }
 
         val summaryLine = summaryTokens.joinToString(" → ") + " (환승 ${transfers}회)"
+        val distance = if (totalDistance > 0) totalDistance else EtaFormatter.pathLengthMeters(finalPath)
+
         return TmapPedestrianRoute(
-            totalDistanceMeters = totalDistance,
+            totalDistanceMeters = distance,
             totalTimeSeconds = totalTime,
             destinationName = destinationName,
             waypoints = waypoints,

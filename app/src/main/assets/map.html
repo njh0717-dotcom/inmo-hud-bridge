@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
   <style>
     html, body, #map {
       margin: 0;
@@ -12,18 +12,19 @@
       height: 100%;
       background: #e2e8f0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      overflow: hidden;
     }
     #fallbackBanner {
       display: none;
       position: absolute;
-      top: 12px;
+      top: 140px;
       left: 12px;
       right: 12px;
       z-index: 999;
       background: rgba(15, 23, 42, 0.9);
       color: #f8fafc;
       padding: 12px;
-      border-radius: 10px;
+      border-radius: 12px;
       font-size: 13px;
       line-height: 1.4;
     }
@@ -33,175 +34,399 @@
       border-radius: 50%;
       background: #2563eb;
       border: 3px solid #ffffff;
-      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.28);
+      box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.28), 0 1px 4px rgba(0, 0, 0, 0.35);
+    }
+    .pin {
+      position: relative;
+      transform: translateY(-8px);
+      padding: 4px 10px;
+      border-radius: 14px;
+      border: 2px solid #ffffff;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+    .pin::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -8px;
+      margin-left: -5px;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 8px solid #ffffff;
+    }
+    .pin-start { background: #16a34a; }
+    .pin-end { background: #dc2626; }
+    .wp-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid #2563eb;
+    }
+    .hi-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #f59e0b;
+      border: 3px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
     }
   </style>
 </head>
 <body>
   <div id="map"></div>
-  <div id="fallbackBanner">지도를 불러오는 중이거나 오프라인 상태입니다. 네트워크 연결을 확인해 주세요.</div>
-  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <div id="fallbackBanner">지도를 불러오지 못했습니다. 네트워크 연결을 확인해 주세요.</div>
+  <script>window.__INMO_CFG__ = /*INMO_CFG*/{};</script>
+  <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script>
     (function () {
-      if (typeof L === "undefined") {
-        document.getElementById("fallbackBanner").style.display = "block";
-        window.updateUserLocation = function () {};
-        window.setDestinationPin = function () {};
-        window.setRouteOverlay = function () {};
-        window.clearRouteOverlay = function () {};
-        window.highlightWaypoint = function () {};
-        window.recenterOnUser = function () {};
-        return;
+      var CFG = window.__INMO_CFG__ || {};
+      var DEFAULT_CENTER = [35.9677, 126.7366];
+      var BLUE = "#2563EB";
+      var BLUE_DARK = "#1E3A8A";
+      var container = document.getElementById("map");
+
+      // 엔진(카카오/MapLibre)과 무관한 공통 상태: 폴백 시 그대로 다시 그린다.
+      var state = { user: null, dest: null, route: null, active: null, follow: true };
+      var adapter = null;
+      var engineName = "none";
+      var fellBack = false;
+
+      function notify(engine, reason) {
+        try {
+          if (window.InmoBridge && window.InmoBridge.onMapEngine) {
+            window.InmoBridge.onMapEngine(String(engine), String(reason || ""));
+          }
+        } catch (e) {}
       }
 
-      var map = L.map("map", {
-        zoomControl: false,
-        attributionControl: true
-      }).setView([35.9677, 126.7366], 16);
+      function el(cls, text) {
+        var d = document.createElement("div");
+        d.className = cls;
+        if (text) d.textContent = text;
+        return d;
+      }
 
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        attribution: "&copy; OpenStreetMap contributors"
-      }).addTo(map);
+      function validPath(path) {
+        var out = [];
+        if (Array.isArray(path)) {
+          for (var i = 0; i < path.length; i++) {
+            var p = path[i];
+            if (p && p.length >= 2 && !isNaN(p[0]) && !isNaN(p[1])) out.push([p[0], p[1]]);
+          }
+        }
+        return out;
+      }
 
-      var userMarker = null;
-      var lastUserLatLng = null;
-      var autoFollow = true;
-      var destMarker = null;
-      var routeLine = null;
-      var waypointLayer = L.layerGroup().addTo(map);
-      var activeMarker = null;
+      // ---------- 카카오맵 Web(JS) 어댑터 ----------
+      function makeKakao(onFail) {
+        var maps = kakao.maps;
+        function ll(lat, lon) { return new maps.LatLng(lat, lon); }
+        var start = state.user || DEFAULT_CENTER;
+        var map = new maps.Map(container, { center: ll(start[0], start[1]), level: 3 });
+        var userOv = null, destOv = null, startOv = null, hiOv = null;
+        var border = null, line = null, wpOvs = [];
 
-      map.on("dragstart", function () {
-        autoFollow = false;
-      });
+        maps.event.addListener(map, "dragstart", function () { state.follow = false; });
+        // 도메인 미등록·키 오류 등으로 타일이 안 뜨면 폴백
+        var tilesTimer = setTimeout(function () { onFail("tiles-timeout"); }, 10000);
+        maps.event.addListener(map, "tilesloaded", function () { clearTimeout(tilesTimer); });
 
-      var userIcon = L.divIcon({
-        className: "",
-        html: '<div class="user-dot"></div>',
-        iconSize: [22, 22],
-        iconAnchor: [11, 11]
-      });
+        function overlay(lat, lon, node, yAnchor, z) {
+          var o = new maps.CustomOverlay({
+            position: ll(lat, lon), content: node, xAnchor: 0.5, yAnchor: yAnchor, zIndex: z
+          });
+          o.setMap(map);
+          return o;
+        }
+        function drop(o) { if (o) o.setMap(null); return null; }
 
+        var a = {
+          setUser: function (lat, lon, force) {
+            if (!userOv) {
+              userOv = overlay(lat, lon, el("user-dot"), 0.5, 10);
+              map.setCenter(ll(lat, lon));
+            } else {
+              userOv.setPosition(ll(lat, lon));
+              if (force || state.follow) map.panTo(ll(lat, lon));
+            }
+          },
+          recenter: function () {
+            state.follow = true;
+            if (state.user) {
+              if (map.getLevel() > 4) map.setLevel(3);
+              map.panTo(ll(state.user[0], state.user[1]));
+            }
+          },
+          setDest: function (lat, lon, label) {
+            destOv = drop(destOv);
+            destOv = overlay(lat, lon, el("pin pin-end", "도착"), 1, 6);
+            map.setCenter(ll(lat, lon));
+            map.setLevel(3);
+          },
+          clearRoute: function () {
+            border = drop(border); line = drop(line);
+            startOv = drop(startOv); hiOv = drop(hiOv);
+            for (var i = 0; i < wpOvs.length; i++) wpOvs[i].setMap(null);
+            wpOvs = [];
+          },
+          setRoute: function (path, wps, destName) {
+            a.clearRoute();
+            if (path.length < 2) return;
+            var pts = path.map(function (p) { return ll(p[0], p[1]); });
+            border = new maps.Polyline({ path: pts, strokeWeight: 11, strokeColor: BLUE_DARK, strokeOpacity: 0.95, strokeStyle: "solid", zIndex: 1 });
+            line = new maps.Polyline({ path: pts, strokeWeight: 7, strokeColor: BLUE, strokeOpacity: 1, strokeStyle: "solid", zIndex: 2 });
+            border.setMap(map);
+            line.setMap(map);
+            var first = path[0], last = path[path.length - 1];
+            startOv = overlay(first[0], first[1], el("pin pin-start", "출발"), 1, 5);
+            destOv = drop(destOv);
+            destOv = overlay(last[0], last[1], el("pin pin-end", "도착"), 1, 6);
+            for (var i = 0; i < wps.length - 1; i++) {
+              if (wps[i]) wpOvs.push(overlay(wps[i].lat, wps[i].lon, el("wp-dot"), 0.5, 4));
+            }
+            var b = new maps.LatLngBounds();
+            for (var k = 0; k < pts.length; k++) b.extend(pts[k]);
+            state.follow = false;
+            map.setBounds(b, 170, 40, 300, 40);
+          },
+          highlight: function (lat, lon) {
+            hiOv = drop(hiOv);
+            hiOv = overlay(lat, lon, el("hi-dot"), 0.5, 8);
+          },
+          destroy: function () {
+            clearTimeout(tilesTimer);
+            try { a.clearRoute(); userOv = drop(userOv); destOv = drop(destOv); } catch (e) {}
+          }
+        };
+        return a;
+      }
+
+      // ---------- MapLibre GL JS + OpenFreeMap 벡터 어댑터 ----------
+      function makeMapLibre() {
+        if (typeof maplibregl === "undefined") return null;
+        var start = state.user || DEFAULT_CENTER;
+        var map;
+        try {
+          map = new maplibregl.Map({
+            container: container,
+            style: "https://tiles.openfreemap.org/styles/bright",
+            center: [start[1], start[0]],
+            zoom: 16,
+            attributionControl: true
+          });
+        } catch (e) {
+          return null;
+        }
+        var ready = false, queue = [];
+        var userMk = null, destMk = null, startMk = null, hiMk = null, wpMks = [];
+        var loadTimer = null;
+        function whenReady(fn) { if (ready) fn(); else queue.push(fn); }
+        function marker(node, anchor, lat, lon) {
+          return new maplibregl.Marker({ element: node, anchor: anchor }).setLngLat([lon, lat]).addTo(map);
+        }
+        function rm(m) { if (m) m.remove(); return null; }
+
+        map.on("load", function () {
+          ready = true;
+          clearTimeout(loadTimer);
+          map.addSource("route", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+          map.addLayer({ id: "route-casing", type: "line", source: "route",
+            layout: { "line-cap": "round", "line-join": "round" },
+            paint: { "line-color": BLUE_DARK, "line-width": 11, "line-opacity": 0.95 } });
+          map.addLayer({ id: "route-line", type: "line", source: "route",
+            layout: { "line-cap": "round", "line-join": "round" },
+            paint: { "line-color": BLUE, "line-width": 7 } });
+          var q = queue; queue = [];
+          for (var i = 0; i < q.length; i++) q[i]();
+        });
+        loadTimer = setTimeout(function () {
+          if (!ready) {
+            document.getElementById("fallbackBanner").style.display = "block";
+            notify("none", "maplibre-load-timeout");
+          }
+        }, 15000);
+        map.on("dragstart", function () { state.follow = false; });
+
+        function setRouteData(path) {
+          var src = map.getSource("route");
+          if (!src) return;
+          var coords = path.map(function (p) { return [p[1], p[0]]; });
+          src.setData({ type: "FeatureCollection", features: coords.length >= 2
+            ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } }] : [] });
+        }
+
+        var a = {
+          setUser: function (lat, lon, force) {
+            if (!userMk) {
+              userMk = marker(el("user-dot"), "center", lat, lon);
+              map.jumpTo({ center: [lon, lat], zoom: 16 });
+            } else {
+              userMk.setLngLat([lon, lat]);
+              if (force || state.follow) map.easeTo({ center: [lon, lat], duration: 400 });
+            }
+          },
+          recenter: function () {
+            state.follow = true;
+            if (state.user) {
+              map.easeTo({ center: [state.user[1], state.user[0]], zoom: Math.max(map.getZoom(), 16) });
+            }
+          },
+          setDest: function (lat, lon, label) {
+            destMk = rm(destMk);
+            destMk = marker(el("pin pin-end", "도착"), "bottom", lat, lon);
+            map.easeTo({ center: [lon, lat], zoom: 16 });
+          },
+          clearRoute: function () {
+            startMk = rm(startMk); hiMk = rm(hiMk);
+            for (var i = 0; i < wpMks.length; i++) wpMks[i].remove();
+            wpMks = [];
+            whenReady(function () { setRouteData([]); });
+          },
+          setRoute: function (path, wps, destName) {
+            a.clearRoute();
+            if (path.length < 2) return;
+            whenReady(function () { setRouteData(path); });
+            var first = path[0], last = path[path.length - 1];
+            startMk = marker(el("pin pin-start", "출발"), "bottom", first[0], first[1]);
+            destMk = rm(destMk);
+            destMk = marker(el("pin pin-end", "도착"), "bottom", last[0], last[1]);
+            for (var i = 0; i < wps.length - 1; i++) {
+              if (wps[i]) wpMks.push(marker(el("wp-dot"), "center", wps[i].lat, wps[i].lon));
+            }
+            var b = new maplibregl.LngLatBounds();
+            for (var k = 0; k < path.length; k++) b.extend([path[k][1], path[k][0]]);
+            state.follow = false;
+            map.fitBounds(b, { padding: { top: 170, bottom: 300, left: 40, right: 40 }, maxZoom: 17, duration: 600 });
+          },
+          highlight: function (lat, lon) {
+            hiMk = rm(hiMk);
+            hiMk = marker(el("hi-dot"), "center", lat, lon);
+          },
+          destroy: function () {
+            clearTimeout(loadTimer);
+            try { map.remove(); } catch (e) {}
+          }
+        };
+        return a;
+      }
+
+      function applyState() {
+        if (!adapter) return;
+        try {
+          if (state.user) adapter.setUser(state.user[0], state.user[1], false);
+          if (state.route) {
+            adapter.setRoute(state.route.path, state.route.wps, state.route.destName);
+          } else if (state.dest) {
+            adapter.setDest(state.dest.lat, state.dest.lon, state.dest.label);
+          }
+          if (state.active) adapter.highlight(state.active.lat, state.active.lon);
+        } catch (e) {}
+      }
+
+      function fallbackToMapLibre(reason) {
+        if (fellBack) return;
+        fellBack = true;
+        if (adapter && adapter.destroy) adapter.destroy();
+        adapter = null;
+        container.innerHTML = "";
+        adapter = makeMapLibre();
+        if (adapter) {
+          engineName = "maplibre";
+          notify("maplibre", reason);
+          applyState();
+        } else {
+          engineName = "none";
+          document.getElementById("fallbackBanner").style.display = "block";
+          notify("none", reason);
+        }
+      }
+
+      function loadScript(src, cb) {
+        var s = document.createElement("script");
+        var done = false;
+        function finish(ok) { if (done) return; done = true; cb(ok); }
+        s.onload = function () { finish(true); };
+        s.onerror = function () { finish(false); };
+        s.src = src;
+        document.head.appendChild(s);
+        setTimeout(function () { finish(false); }, 8000);
+      }
+
+      function startMap() {
+        var key = String(CFG.kakaoKey || "").trim();
+        if (!key) { fallbackToMapLibre("no-key"); return; }
+        loadScript("https://dapi.kakao.com/v2/maps/sdk.js?appkey=" + encodeURIComponent(key) + "&autoload=false", function (ok) {
+          if (fellBack) return;
+          if (!ok || typeof kakao === "undefined" || !kakao.maps || !kakao.maps.load) {
+            fallbackToMapLibre("kakao-sdk-failed");
+            return;
+          }
+          var loadTimer = setTimeout(function () { fallbackToMapLibre("kakao-load-timeout"); }, 8000);
+          try {
+            kakao.maps.load(function () {
+              clearTimeout(loadTimer);
+              if (fellBack) return;
+              try {
+                adapter = makeKakao(fallbackToMapLibre);
+                engineName = "kakao";
+                notify("kakao", "ok");
+                applyState();
+              } catch (e) {
+                fallbackToMapLibre("kakao-init-error");
+              }
+            });
+          } catch (e) {
+            clearTimeout(loadTimer);
+            fallbackToMapLibre("kakao-load-error");
+          }
+        });
+      }
+
+      // ---------- Android(WebView)에서 호출하는 전역 API ----------
       window.updateUserLocation = function (lat, lon, forceCenter) {
         if (isNaN(lat) || isNaN(lon)) return;
-        lastUserLatLng = [lat, lon];
-        if (!userMarker) {
-          userMarker = L.marker(lastUserLatLng, { icon: userIcon, zIndexOffset: 500 }).addTo(map);
-          map.setView(lastUserLatLng, 16);
-        } else {
-          userMarker.setLatLng(lastUserLatLng);
-          if (forceCenter || autoFollow) {
-            map.panTo(lastUserLatLng, { animate: true, duration: 0.4 });
-          }
-        }
+        state.user = [lat, lon];
+        if (adapter) adapter.setUser(lat, lon, !!forceCenter);
       };
-
       window.recenterOnUser = function () {
-        autoFollow = true;
-        if (lastUserLatLng) {
-          map.setView(lastUserLatLng, Math.max(map.getZoom(), 16), { animate: true });
-        }
+        state.follow = true;
+        if (adapter) adapter.recenter();
       };
-
       window.setDestinationPin = function (lat, lon, label) {
         if (isNaN(lat) || isNaN(lon)) return;
-        autoFollow = false;
-        if (destMarker) {
-          map.removeLayer(destMarker);
+        state.dest = { lat: lat, lon: lon, label: label || "" };
+        state.route = null;
+        state.follow = false;
+        if (adapter) {
+          adapter.clearRoute();
+          adapter.setDest(lat, lon, label);
         }
-        destMarker = L.circleMarker([lat, lon], {
-          radius: 9,
-          color: "#ffffff",
-          weight: 3,
-          fillColor: "#dc2626",
-          fillOpacity: 1
-        }).addTo(map);
-        if (label) {
-          destMarker.bindPopup(label).openPopup();
-        }
-        map.setView([lat, lon], 16, { animate: true });
       };
-
       window.clearRouteOverlay = function () {
-        if (routeLine) {
-          map.removeLayer(routeLine);
-          routeLine = null;
-        }
-        if (activeMarker) {
-          map.removeLayer(activeMarker);
-          activeMarker = null;
-        }
-        waypointLayer.clearLayers();
+        state.route = null;
+        state.active = null;
+        if (adapter) adapter.clearRoute();
       };
-
       window.setRouteOverlay = function (pathPoints, waypoints, destName) {
-        window.clearRouteOverlay();
-        var latLngs = [];
-        if (Array.isArray(pathPoints)) {
-          for (var i = 0; i < pathPoints.length; i++) {
-            var p = pathPoints[i];
-            if (p && p.length >= 2) latLngs.push([p[0], p[1]]);
-          }
-        }
-        if (latLngs.length >= 2) {
-          routeLine = L.polyline(latLngs, {
-            color: "#0f766e",
-            weight: 6,
-            opacity: 0.88,
-            lineJoin: "round"
-          }).addTo(map);
-        }
-
-        if (Array.isArray(waypoints)) {
-          for (var j = 0; j < waypoints.length; j++) {
-            var wp = waypoints[j];
-            if (!wp) continue;
-            var isLast = j === waypoints.length - 1;
-            if (isLast) {
-              if (destMarker) map.removeLayer(destMarker);
-              destMarker = L.circleMarker([wp.lat, wp.lon], {
-                radius: 9,
-                color: "#ffffff",
-                weight: 3,
-                fillColor: "#dc2626",
-                fillOpacity: 1
-              }).addTo(map);
-              destMarker.bindPopup(destName || wp.label || "목적지");
-            } else {
-              L.circleMarker([wp.lat, wp.lon], {
-                radius: 5,
-                color: "#0f766e",
-                weight: 2,
-                fillColor: "#ffffff",
-                fillOpacity: 1
-              }).bindPopup(wp.label || "경유").addTo(waypointLayer);
-            }
-          }
-        }
-
-        if (routeLine) {
-          autoFollow = false;
-          map.fitBounds(routeLine.getBounds(), { padding: [36, 36], maxZoom: 17 });
-        }
+        var path = validPath(pathPoints);
+        var wps = Array.isArray(waypoints) ? waypoints : [];
+        state.route = { path: path, wps: wps, destName: destName || "" };
+        state.active = null;
+        if (adapter) adapter.setRoute(path, wps, destName);
       };
-
       window.highlightWaypoint = function (lat, lon, label) {
         if (isNaN(lat) || isNaN(lon)) return;
-        if (activeMarker) {
-          map.removeLayer(activeMarker);
-        }
-        activeMarker = L.circleMarker([lat, lon], {
-          radius: 8,
-          color: "#ffffff",
-          weight: 3,
-          fillColor: "#f59e0b",
-          fillOpacity: 1
-        }).addTo(map);
-        if (label) {
-          activeMarker.bindTooltip(label, { direction: "top", offset: [0, -8] });
-        }
+        state.active = { lat: lat, lon: lon, label: label || "" };
+        if (adapter) adapter.highlight(lat, lon);
       };
+      window.getMapEngine = function () { return engineName; };
+
+      startMap();
     })();
   </script>
 </body>

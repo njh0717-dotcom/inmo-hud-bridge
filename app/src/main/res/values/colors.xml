@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="kakao_blue">#2563EB</color>
+    <color name="kakao_blue_dark">#1E40AF</color>
+    <color name="kakao_blue_soft">#1A2563EB</color>
+    <color name="ink">#0F172A</color>
+    <color name="gray_text">#64748B</color>
+    <color name="divider">#E2E8F0</color>
+    <color name="coral">#EF4444</color>
+    <color name="pill_idle">#D9FFFFFF</color>
+    <color name="card_white">#FFFFFF</color>
+    <color name="page_bg">#F1F5F9</color>
+</resources>

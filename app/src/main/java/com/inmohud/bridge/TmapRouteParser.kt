@@ -113,9 +113,13 @@ object TmapRouteParser {
             waypoints.map { RoutePoint(it.lat, it.lon) }
         }
 
+        // v0.6.0: 총 거리·소요시간(totalTime)이 비어 있으면 경로선/보행 속도로 보정
+        val distance = if (totalDistance > 0) totalDistance else EtaFormatter.pathLengthMeters(finalPath)
+        val seconds = if (totalTime > 0) totalTime else EtaFormatter.estimateSeconds(RouteMode.TMAP_WALK, distance)
+
         return TmapPedestrianRoute(
-            totalDistanceMeters = totalDistance,
-            totalTimeSeconds = totalTime,
+            totalDistanceMeters = distance,
+            totalTimeSeconds = seconds,
             destinationName = destinationName,
             waypoints = waypoints,
             mode = RouteMode.TMAP_WALK,

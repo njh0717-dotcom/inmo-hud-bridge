@@ -9,13 +9,16 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Button
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -25,14 +28,34 @@ import com.inmohud.bridge.databinding.ActivityMainBinding
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 class MainActivity : AppCompatActivity(), LocationListener {
 
     private lateinit var binding: ActivityMainBinding
     private val ioExecutor = Executors.newSingleThreadExecutor()
     private var selectedPoi: TmapPoi? = null
+
+    /** 경로 탐색 완료(안내 시작 전) 미리보기 경로 */
+    private var previewRoute: TmapPedestrianRoute? = null
+    private var previewAtMs: Long = 0L
+    private var routeRequestSeq = 0
+
     private var mapLoaded = false
+    /** 마지막으로 WebView에 주입한 카카오 JS 키의 해시(키 자체는 보관/로그하지 않음) — 변경 시에만 리로드 */
+    private var loadedKeyHash: Int? = null
+    private var engineToastShown = false
     private var previewLocationManager: LocationManager? = null
+    private var lastNavigating = false
+
+    private val modeChips by lazy {
+        mapOf(
+            RouteMode.TMAP_WALK to binding.chipTmapWalk,
+            RouteMode.KAKAO_WALK to binding.chipKakaoWalk,
+            RouteMode.KAKAO_BIKE to binding.chipKakaoBike,
+            RouteMode.KAKAO_TRANSIT to binding.chipKakaoTransit
+        )
+    }
 
     private val navStatusListener: (String) -> Unit = { status ->
         runOnUiThread {
@@ -44,13 +67,56 @@ class MainActivity : AppCompatActivity(), LocationListener {
 
     private val navLocationListener: (NavLiveUpdate) -> Unit = { update ->
         runOnUiThread {
-            if (!isDestroyed && !isFinishing && mapLoaded) {
-                evalMapJs("window.updateUserLocation(${update.lat}, ${update.lon}, false);")
+            if (!isDestroyed && !isFinishing) {
                 val route = TmapNavSession.activeRoute
                 val wp = route?.waypoints?.getOrNull(update.activeWaypointIndex)
                 if (wp != null) {
-                    val label = JSONObject.quote(wp.customLabel.ifBlank { TmapRouteParser.turnLabel(wp.turnType) })
-                    evalMapJs("window.highlightWaypoint(${wp.lat}, ${wp.lon}, $label);")
+                    val label = wp.customLabel.ifBlank { TmapRouteParser.turnLabel(wp.turnType) }
+                    val meters = TmapNavEngine.haversineMeters(update.lat, update.lon, wp.lat, wp.lon).toInt()
+                    binding.tvNextTurn.text = EtaFormatter.formatNextTurnBanner(label, meters)
+                }
+                if (mapLoaded) {
+                    evalMapJs("window.updateUserLocation(${update.lat}, ${update.lon}, false);")
+                    if (wp != null) {
+                        val label = JSONObject.quote(wp.customLabel.ifBlank { TmapRouteParser.turnLabel(wp.turnType) })
+                        evalMapJs("window.highlightWaypoint(${wp.lat}, ${wp.lon}, $label);")
+                    }
+                }
+            }
+        }
+    }
+
+    /** 알림창 '안내 종료'·도착·메인 종료 버튼 모두 이 리스너로 UI를 동기화한다. */
+    private val navStateListener: (Boolean) -> Unit = { active ->
+        runOnUiThread {
+            if (!isDestroyed && !isFinishing) {
+                lastNavigating = active
+                if (!active) {
+                    previewRoute = null
+                    evalMapJs("window.clearRouteOverlay();")
+                }
+                renderBottomCard()
+            }
+        }
+    }
+
+    /** 지도 WebView → 앱: 사용 중인 지도 엔진(카카오/MapLibre) 통지. 입력은 화이트리스트로 검증. */
+    private inner class MapBridge {
+        @JavascriptInterface
+        fun onMapEngine(engine: String?, reason: String?) {
+            val e = engine.orEmpty().take(12)
+            val r = reason.orEmpty().take(32).filter { it.isLetterOrDigit() || it == '-' }
+            if (e != "kakao" && e != "maplibre" && e != "none") return
+            runOnUiThread {
+                if (isDestroyed || isFinishing) return@runOnUiThread
+                InspectorLogStore.appendSimple("지도 엔진: $e ($r)")
+                if (e != "kakao" && r != "no-key" && !engineToastShown) {
+                    engineToastShown = true
+                    Toast.makeText(
+                        this@MainActivity,
+                        "카카오맵을 불러오지 못해 OpenFreeMap으로 전환했습니다. (JavaScript 키·Web 도메인 등록 확인)",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
             }
         }
@@ -65,6 +131,7 @@ class MainActivity : AppCompatActivity(), LocationListener {
         HudNotificationPublisher.ensureChannel(this)
         setupMapWebView()
         setupControls()
+        renderBottomCard()
     }
 
     private fun applyEdgeToEdgeInsets() {
@@ -95,8 +162,9 @@ class MainActivity : AppCompatActivity(), LocationListener {
             javaScriptEnabled = true
             domStorageEnabled = true
             cacheMode = WebSettings.LOAD_DEFAULT
-            userAgentString = "InmoHudBridge/0.5.0 (Android)"
+            userAgentString = "InmoHudBridge/0.6.0 (Android)"
         }
+        webView.addJavascriptInterface(MapBridge(), "InmoBridge")
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 // 지도 저작권 링크 등이 WebView 안에서 열려 지도 화면이 사라지는 것을 방지
@@ -115,24 +183,39 @@ class MainActivity : AppCompatActivity(), LocationListener {
                 syncMapWithCurrentState()
             }
         }
-        // file:// Referer를 OSM 타일 서버가 차단하므로 https baseURL로 HTML을 직접 로드
+        loadMapIfNeeded()
+    }
+
+    /**
+     * 카카오 JS 키가 바뀌었거나 아직 로드하지 않은 경우에만 WebView를 (다시) 로드한다.
+     * 화면 회전(configChanges 처리)·설정 다녀오기·재진입에서는 리로드하지 않는다.
+     */
+    private fun loadMapIfNeeded() {
+        val key = HudConfig.getKakaoJsKey(this)
+        val hash = key.hashCode()
+        if (loadedKeyHash == hash) return
+
         val html = try {
             assets.open("map.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
         } catch (e: Exception) {
             InspectorLogStore.appendSimple("map.html 로드 실패: ${e.message}")
             null
         }
-        if (html != null) {
-            webView.loadDataWithBaseURL(
-                "https://njh0717-dotcom.github.io/inmo-hud-bridge/",
-                html,
-                "text/html",
-                "UTF-8",
-                null
-            )
-        } else {
+        if (html == null) {
             binding.tvNavState.text = "지도 화면을 불러오지 못했습니다."
+            return
         }
+        loadedKeyHash = hash
+        mapLoaded = false
+        engineToastShown = false
+        // https baseURL: 카카오 Web 도메인 검증 + 타일 서버 Referer 요건 충족
+        binding.mapWebView.loadDataWithBaseURL(
+            MapHtmlBuilder.BASE_URL,
+            MapHtmlBuilder.inject(html, key),
+            "text/html",
+            "UTF-8",
+            null
+        )
     }
 
     override fun onResume() {
@@ -140,12 +223,22 @@ class MainActivity : AppCompatActivity(), LocationListener {
         syncModeSelection()
         TmapNavSession.addListener(navStatusListener)
         TmapNavSession.addLocationListener(navLocationListener)
+        TmapNavSession.addNavStateListener(navStateListener)
         binding.tvNavState.text = TmapNavSession.latestStatus
         binding.mapWebView.onResume()
+        // 백그라운드(알림창 '안내 종료' 등)에서 안내가 끝난 경우 오래된 경로 표시를 정리
+        val nav = TmapNavSession.navigating
+        if (lastNavigating && !nav) {
+            previewRoute = null
+            evalMapJs("window.clearRouteOverlay();")
+        }
+        lastNavigating = nav
+        loadMapIfNeeded()
         startPreviewLocationUpdates()
         if (mapLoaded) {
             syncMapWithCurrentState()
         }
+        renderBottomCard()
     }
 
     override fun onPause() {
@@ -153,6 +246,7 @@ class MainActivity : AppCompatActivity(), LocationListener {
         stopPreviewLocationUpdates()
         TmapNavSession.removeListener(navStatusListener)
         TmapNavSession.removeLocationListener(navLocationListener)
+        TmapNavSession.removeNavStateListener(navStateListener)
         super.onPause()
     }
 
@@ -161,7 +255,8 @@ class MainActivity : AppCompatActivity(), LocationListener {
         mapLoaded = false
         binding.mapWebView.apply {
             stopLoading()
-            (parent as? android.view.ViewGroup)?.removeView(this)
+            removeJavascriptInterface("InmoBridge")
+            (parent as? ViewGroup)?.removeView(this)
             destroy()
         }
         super.onDestroy()
@@ -172,9 +267,9 @@ class MainActivity : AppCompatActivity(), LocationListener {
         if (loc != null) {
             evalMapJs("window.updateUserLocation(${loc.latitude}, ${loc.longitude}, false);")
         }
-        val activeRoute = TmapNavSession.activeRoute
-        if (activeRoute != null) {
-            renderRouteOnMap(activeRoute)
+        val route = TmapNavSession.activeRoute ?: previewRoute
+        if (route != null) {
+            renderRouteOnMap(route)
         } else {
             val poi = selectedPoi
             if (poi != null) {
@@ -184,25 +279,28 @@ class MainActivity : AppCompatActivity(), LocationListener {
     }
 
     private fun syncModeSelection() {
-        when (HudConfig.getRouteMode(this)) {
-            RouteMode.TMAP_WALK -> binding.rbTmapWalk.isChecked = true
-            RouteMode.KAKAO_WALK -> binding.rbKakaoWalk.isChecked = true
-            RouteMode.KAKAO_BIKE -> binding.rbKakaoBike.isChecked = true
-            RouteMode.KAKAO_TRANSIT -> binding.rbKakaoTransit.isChecked = true
+        val current = HudConfig.getRouteMode(this)
+        modeChips.forEach { (mode, chip) -> chip.isSelected = (mode == current) }
+    }
+
+    private fun onModeSelected(mode: RouteMode) {
+        if (HudConfig.getRouteMode(this) == mode) return
+        HudConfig.setRouteMode(this, mode)
+        syncModeSelection()
+        val poi = selectedPoi
+        if (poi != null && !TmapNavSession.navigating) {
+            // 이동수단이 바뀌면 같은 목적지로 경로를 다시 계산해 소요시간을 갱신
+            previewRoute = null
+            evalMapJs("window.clearRouteOverlay();")
+            evalMapJs("window.setDestinationPin(${poi.lat}, ${poi.lon}, ${JSONObject.quote(poi.name)});")
+            renderBottomCard()
+            requestRoute(poi, startNav = false)
         }
     }
 
     private fun setupControls() {
         syncModeSelection()
-        binding.rgMode.setOnCheckedChangeListener { _, checkedId ->
-            val mode = when (checkedId) {
-                R.id.rbKakaoWalk -> RouteMode.KAKAO_WALK
-                R.id.rbKakaoBike -> RouteMode.KAKAO_BIKE
-                R.id.rbKakaoTransit -> RouteMode.KAKAO_TRANSIT
-                else -> RouteMode.TMAP_WALK
-            }
-            HudConfig.setRouteMode(this, mode)
-        }
+        modeChips.forEach { (mode, chip) -> chip.setOnClickListener { onModeSelected(mode) } }
 
         binding.btnOpenSettings.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
@@ -222,13 +320,11 @@ class MainActivity : AppCompatActivity(), LocationListener {
 
         binding.btnStopTmapNav.setOnClickListener {
             val stopIntent = Intent(this, TmapNavigationService::class.java).apply {
-                action = TmapNavigationService.ACTION_STOP
+                action = TmapNavigationService.ACTION_STOP_NAVIGATION
             }
             startService(stopIntent)
-            evalMapJs("window.clearRouteOverlay();")
         }
 
-        binding.btnTestHud.setOnClickListener { sendTestHud() }
         binding.btnOpenMapApp.setOnClickListener { openKakaoMapRoute(manual = true) }
 
         binding.btnCenterMe.setOnClickListener {
@@ -240,41 +336,37 @@ class MainActivity : AppCompatActivity(), LocationListener {
         }
     }
 
-    private fun sendTestHud() {
-        val useOneLine = HudConfig.isOneLineSummaryEnabled(this)
-        val useDetail = HudConfig.isDetailTextEnabled(this)
-        val useMap = HudConfig.isBigPictureMapEnabled(this)
-        val mode = HudConfig.getRouteMode(this)
+    /** 하단 바텀 카드: 대기(요약 + 시작/지도앱) · 안내 중(요약 + 다음 회전 배너 + 종료) */
+    private fun renderBottomCard() {
+        val nav = TmapNavSession.navigating
+        val route = if (nav) (TmapNavSession.activeRoute ?: previewRoute) else previewRoute
 
-        val title = if (useOneLine) "▲ 50m → ▶ 우회전 → ◎도착" else "▶ 50m 앞 우회전"
-        val body = if (useDetail) "수송로 방면 (테스트 · ${mode.label})" else ""
-        val sample = HudMessage(title = title, body = body)
-
-        val loc = getBestLastKnownLocation()
-        val lat = loc?.latitude ?: 35.9677
-        val lon = loc?.longitude ?: 126.7366
-
-        ioExecutor.execute {
-            val bitmap = if (useMap) {
-                val kakaoKey = HudConfig.getKakaoRestKey(this)
-                val tmapKey = HudConfig.getTmapAppKey(this)
-                when {
-                    mode.usesKakao && kakaoKey.isNotBlank() -> KakaoApiClient.fetchStaticMapBitmap(kakaoKey, lat, lon)
-                    tmapKey.isNotBlank() -> TmapApiClient.fetchStaticMapBitmap(tmapKey, lat, lon)
-                    kakaoKey.isNotBlank() -> KakaoApiClient.fetchStaticMapBitmap(kakaoKey, lat, lon)
-                    else -> null
-                }
+        if (route != null) {
+            binding.layoutRouteSummary.visibility = View.VISIBLE
+            val now = System.currentTimeMillis()
+            if (route.totalTimeSeconds > 0) {
+                binding.tvEta.text = EtaFormatter.formatDuration(route.totalTimeSeconds)
+                binding.tvRouteDistance.text = EtaFormatter.formatDistance(route.totalDistanceMeters)
+                binding.tvArrivalTime.text = EtaFormatter.formatArrival(now, route.totalTimeSeconds)
+                binding.tvRouteDistance.visibility = View.VISIBLE
+                binding.tvArrivalTime.visibility = View.VISIBLE
             } else {
-                null
+                // 대중교통 등 소요시간 미제공: 거리만 강조 표시
+                binding.tvEta.text = EtaFormatter.formatDistance(route.totalDistanceMeters)
+                binding.tvRouteDistance.visibility = View.GONE
+                binding.tvArrivalTime.visibility = View.GONE
             }
-
-            val sent = HudNotificationPublisher.publish(this, sample, bitmap)
-            runOnUiThread {
-                val mapTag = if (bitmap != null) " (지도 포함)" else ""
-                val msg = if (sent) "테스트 HUD 알림을 전송했습니다$mapTag." else "설정에서 알림 권한을 먼저 허용해 주세요."
-                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
-            }
+        } else {
+            binding.layoutRouteSummary.visibility = View.GONE
         }
+
+        binding.layoutIdleButtons.visibility = if (nav) View.GONE else View.VISIBLE
+        binding.btnStopTmapNav.visibility = if (nav) View.VISIBLE else View.GONE
+        binding.tvNextTurn.visibility = if (nav) View.VISIBLE else View.GONE
+        if (nav && binding.tvNextTurn.text.isNullOrBlank()) {
+            binding.tvNextTurn.text = "▲ 안내를 시작합니다"
+        }
+        if (!nav) binding.tvNextTurn.text = ""
     }
 
     private fun performPoiSearch() {
@@ -289,136 +381,190 @@ class MainActivity : AppCompatActivity(), LocationListener {
         val kakaoKey = HudConfig.getKakaoRestKey(this)
         val useKakaoSearch = mode.usesKakao && kakaoKey.isNotBlank()
         if (mode.usesKakao && kakaoKey.isBlank()) {
-            Toast.makeText(this, "우측 상단 ⚙ 설정에서 카카오 REST API Key를 먼저 저장해 주세요.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "우측 상단 설정(톱니바퀴)에서 카카오 REST API Key를 먼저 저장해 주세요.", Toast.LENGTH_LONG).show()
             return
         }
         if (!mode.usesKakao && tmapKey.isBlank()) {
-            Toast.makeText(this, "우측 상단 ⚙ 설정에서 TMAP App Key를 먼저 저장해 주세요.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "우측 상단 설정(톱니바퀴)에서 TMAP App Key를 먼저 저장해 주세요.", Toast.LENGTH_LONG).show()
             return
         }
 
         binding.tvNavState.text = "'$keyword' 검색 중 (${mode.label})..."
         val lastLoc = getBestLastKnownLocation()
 
-        ioExecutor.execute {
-            try {
-                val pois = if (useKakaoSearch) {
-                    KakaoApiClient.searchPois(kakaoKey, keyword, lastLoc?.latitude, lastLoc?.longitude)
-                } else {
-                    TmapApiClient.searchPois(tmapKey, keyword, lastLoc?.latitude, lastLoc?.longitude)
-                }
-                runOnUiThread {
-                    if (!isDestroyed && !isFinishing) renderPoiResults(pois)
-                }
-            } catch (e: Exception) {
-                runOnUiThread {
-                    if (!isDestroyed && !isFinishing) {
-                        binding.tvNavState.text = "검색 오류: ${e.message}"
-                        InspectorLogStore.appendSimple("POI 검색 실패: ${e.message}")
+        try {
+            ioExecutor.execute {
+                try {
+                    val pois = if (useKakaoSearch) {
+                        KakaoApiClient.searchPois(kakaoKey, keyword, lastLoc?.latitude, lastLoc?.longitude)
+                    } else {
+                        TmapApiClient.searchPois(tmapKey, keyword, lastLoc?.latitude, lastLoc?.longitude)
+                    }
+                    runOnUiThread {
+                        if (!isDestroyed && !isFinishing) renderPoiResults(pois)
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        if (!isDestroyed && !isFinishing) {
+                            binding.tvNavState.text = "검색 오류: ${e.message}"
+                            InspectorLogStore.appendSimple("POI 검색 실패: ${e.message}")
+                        }
                     }
                 }
             }
+        } catch (_: RejectedExecutionException) {
         }
     }
 
+    /** 검색 결과: 지도 위 플로팅 카드(장소명 굵게 + 도로명 주소 회색), 선택 시 자동 접힘 */
     private fun renderPoiResults(pois: List<TmapPoi>) {
         binding.layoutPoiResults.removeAllViews()
         if (pois.isEmpty()) {
-            binding.scrollPoiResults.visibility = View.GONE
+            binding.cardPoiResults.visibility = View.GONE
             binding.tvNavState.text = "검색 결과가 없습니다."
             return
         }
-        binding.scrollPoiResults.visibility = View.VISIBLE
+        binding.cardPoiResults.visibility = View.VISIBLE
         binding.tvNavState.text = "검색 결과 ${pois.size}건 — 목적지를 선택하세요."
+        val maxHeightPx = (260 * resources.displayMetrics.density).toInt()
+        binding.scrollPoiResults.layoutParams = binding.scrollPoiResults.layoutParams.apply {
+            height = if (pois.size > 4) maxHeightPx else ViewGroup.LayoutParams.WRAP_CONTENT
+        }
+        val inflater = LayoutInflater.from(this)
         pois.forEach { poi ->
-            val btn = Button(this).apply {
-                text = "${poi.name}\n${poi.address}"
-                isAllCaps = false
-                textSize = 12f
-                setOnClickListener {
-                    selectedPoi = poi
-                    binding.scrollPoiResults.visibility = View.GONE
-                    binding.layoutPoiResults.removeAllViews()
-                    binding.tvNavState.text = "선택됨: ${poi.name} (${poi.address})\n'HUD 시작'을 누르세요."
-                    evalMapJs("window.setDestinationPin(${poi.lat}, ${poi.lon}, ${JSONObject.quote(poi.name)});")
-                }
-            }
-            binding.layoutPoiResults.addView(btn)
+            val row = inflater.inflate(R.layout.item_poi, binding.layoutPoiResults, false)
+            row.findViewById<TextView>(R.id.tvPoiName).text = poi.name
+            row.findViewById<TextView>(R.id.tvPoiAddress).text = poi.address
+            row.setOnClickListener { onPoiSelected(poi) }
+            binding.layoutPoiResults.addView(row)
         }
     }
 
+    private fun onPoiSelected(poi: TmapPoi) {
+        selectedPoi = poi
+        previewRoute = null
+        binding.cardPoiResults.visibility = View.GONE
+        binding.layoutPoiResults.removeAllViews()
+        binding.tvNavState.text = "선택됨: ${poi.name} (${poi.address})"
+        evalMapJs("window.clearRouteOverlay();")
+        evalMapJs("window.setDestinationPin(${poi.lat}, ${poi.lon}, ${JSONObject.quote(poi.name)});")
+        renderBottomCard()
+        requestRoute(poi, startNav = false)
+    }
+
     private fun startNavigation() {
-        val mode = HudConfig.getRouteMode(this)
         val dest = selectedPoi
         if (dest == null) {
             Toast.makeText(this, "먼저 목적지를 검색해서 선택해 주세요.", Toast.LENGTH_SHORT).show()
             return
         }
+        if (TmapNavSession.navigating) return
+        val mode = HudConfig.getRouteMode(this)
+        val cached = previewRoute
+        val fresh = cached != null &&
+            cached.mode == mode &&
+            cached.destinationName == dest.name &&
+            System.currentTimeMillis() - previewAtMs < PREVIEW_MAX_AGE_MS
+        if (fresh && cached != null) {
+            beginNavigation(cached)
+        } else {
+            requestRoute(dest, startNav = true)
+        }
+    }
+
+    /**
+     * 현재 위치 → 목적지 경로를 계산한다.
+     * startNav=false: 미리보기(요약만, 필수 조건이 없으면 조용히 안내 문구만), true: 계산 후 HUD 안내 시작.
+     */
+    private fun requestRoute(dest: TmapPoi, startNav: Boolean) {
+        val mode = HudConfig.getRouteMode(this)
+        val tmapKey = HudConfig.getTmapAppKey(this)
+        val kakaoKey = HudConfig.getKakaoRestKey(this)
+
+        fun problem(msg: String) {
+            if (startNav) {
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+            } else {
+                binding.tvNavState.text = "선택됨: ${dest.name} — $msg"
+            }
+        }
+
         if (!hasLocationPermission()) {
-            Toast.makeText(this, "우측 상단 ⚙ 설정에서 위치 권한을 먼저 허용해 주세요.", Toast.LENGTH_LONG).show()
+            problem("설정에서 위치 권한을 먼저 허용해 주세요.")
             return
         }
         val currentLoc = getBestLastKnownLocation()
         if (currentLoc == null) {
-            Toast.makeText(this, "현재 GPS 위치를 가져올 수 없습니다. 야외나 창가에서 GPS를 확인해 주세요.", Toast.LENGTH_LONG).show()
+            problem("현재 GPS 위치를 가져올 수 없습니다. 야외나 창가에서 GPS를 확인해 주세요.")
             return
         }
-
-        val tmapKey = HudConfig.getTmapAppKey(this)
-        val kakaoKey = HudConfig.getKakaoRestKey(this)
         if (mode.usesKakao && kakaoKey.isBlank()) {
-            Toast.makeText(this, "⚙ 설정에서 카카오 REST API Key를 먼저 저장해 주세요.", Toast.LENGTH_SHORT).show()
+            problem("설정에서 카카오 REST API Key를 먼저 저장해 주세요.")
             return
         }
         if (!mode.usesKakao && tmapKey.isBlank()) {
-            Toast.makeText(this, "⚙ 설정에서 TMAP App Key를 먼저 저장해 주세요.", Toast.LENGTH_SHORT).show()
+            problem("설정에서 TMAP App Key를 먼저 저장해 주세요.")
             return
         }
 
+        val seq = ++routeRequestSeq
         binding.tvNavState.text = "'${dest.name}'까지 ${mode.label} 경로 계산 중..."
-        ioExecutor.execute {
-            try {
-                val route = if (mode.usesKakao) {
-                    KakaoApiClient.requestRoute(
-                        restKey = kakaoKey,
-                        mode = mode,
-                        startLat = currentLoc.latitude,
-                        startLon = currentLoc.longitude,
-                        endLat = dest.lat,
-                        endLon = dest.lon,
-                        destinationName = dest.name
-                    )
-                } else {
-                    TmapApiClient.requestPedestrianRoute(
-                        appKey = tmapKey,
-                        startLat = currentLoc.latitude,
-                        startLon = currentLoc.longitude,
-                        endLat = dest.lat,
-                        endLon = dest.lon,
-                        destinationName = dest.name
-                    )
-                }
-                TmapNavSession.activeRoute = route
-                runOnUiThread {
-                    if (!isDestroyed && !isFinishing) {
-                        renderRouteOnMap(route)
-                        val intent = Intent(this, TmapNavigationService::class.java).apply {
-                            action = TmapNavigationService.ACTION_START
-                        }
-                        ContextCompat.startForegroundService(this, intent)
-                        if (HudConfig.isAutoOpenMapAppEnabled(this)) {
-                            openKakaoMapRoute(manual = false)
-                        }
+        try {
+            ioExecutor.execute {
+                try {
+                    val route = if (mode.usesKakao) {
+                        KakaoApiClient.requestRoute(
+                            restKey = kakaoKey,
+                            mode = mode,
+                            startLat = currentLoc.latitude,
+                            startLon = currentLoc.longitude,
+                            endLat = dest.lat,
+                            endLon = dest.lon,
+                            destinationName = dest.name
+                        )
+                    } else {
+                        TmapApiClient.requestPedestrianRoute(
+                            appKey = tmapKey,
+                            startLat = currentLoc.latitude,
+                            startLon = currentLoc.longitude,
+                            endLat = dest.lat,
+                            endLon = dest.lon,
+                            destinationName = dest.name
+                        )
                     }
-                }
-            } catch (e: Exception) {
-                runOnUiThread {
-                    if (!isDestroyed && !isFinishing) {
-                        binding.tvNavState.text = "경로 계산 실패: ${e.message}"
-                        InspectorLogStore.appendSimple("경로 요청 실패: ${e.message}")
+                    runOnUiThread {
+                        if (isDestroyed || isFinishing || seq != routeRequestSeq) return@runOnUiThread
+                        previewRoute = route
+                        previewAtMs = System.currentTimeMillis()
+                        renderRouteOnMap(route)
+                        renderBottomCard()
+                        binding.tvNavState.text = "${dest.name} · ${mode.label}"
+                        if (startNav) beginNavigation(route)
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        if (!isDestroyed && !isFinishing && seq == routeRequestSeq) {
+                            binding.tvNavState.text = "경로 계산 실패: ${e.message}"
+                            InspectorLogStore.appendSimple("경로 요청 실패: ${e.message}")
+                        }
                     }
                 }
             }
+        } catch (_: RejectedExecutionException) {
+        }
+    }
+
+    private fun beginNavigation(route: TmapPedestrianRoute) {
+        TmapNavSession.activeRoute = route
+        renderRouteOnMap(route)
+        val intent = Intent(this, TmapNavigationService::class.java).apply {
+            action = TmapNavigationService.ACTION_START
+        }
+        ContextCompat.startForegroundService(this, intent)
+        // 안내 중에는 현재 위치를 따라가도록 지도 추적 재개
+        evalMapJs("window.recenterOnUser();")
+        if (HudConfig.isAutoOpenMapAppEnabled(this)) {
+            openKakaoMapRoute(manual = false)
         }
     }
 
@@ -531,5 +677,9 @@ class MainActivity : AppCompatActivity(), LocationListener {
                 null
             }
         }.maxByOrNull { it.time }
+    }
+
+    companion object {
+        private const val PREVIEW_MAX_AGE_MS = 120_000L
     }
 }

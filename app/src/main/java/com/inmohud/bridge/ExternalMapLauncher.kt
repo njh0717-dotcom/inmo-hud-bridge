@@ -7,7 +7,7 @@ import android.net.Uri
 import java.util.Locale
 
 /**
- * 카카오맵 앱 길찾기 딥링크 실행기 (v0.5.0).
+ * 카카오맵 앱 길찾기 딥링크 실행기 (v0.5.0~).
  * URI 생성 함수는 Android 의존성이 없는 순수 함수라 단위 테스트가 가능하다.
  */
 object ExternalMapLauncher {

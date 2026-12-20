@@ -23,7 +23,9 @@ data class NavTickOutput(
 class TmapNavEngine(
     private val route: TmapPedestrianRoute,
     private val displayOptions: HudDisplayOptions = HudDisplayOptions(),
-    private val profile: ModeNavProfile = route.mode.navProfile
+    private val profile: ModeNavProfile = route.mode.navProfile,
+    /** false면 예비/직전 알림은 생략하고 통과·도착 진행만 수행(v0.6.0 GuidanceTracker가 알림 담당) */
+    private val emitStepAlerts: Boolean = true
 ) {
     private var currentIndex: Int = 0
     private var preAlertSentForIndex: Int = -1
@@ -102,6 +104,10 @@ class TmapNavEngine(
                 lastAlertSentAtMs != Long.MIN_VALUE &&
                 (nowMs - lastAlertSentAtMs) < profile.intersectionCooldownMs
 
+        if (!emitStepAlerts) {
+            return NavTickOutput(null, status, false, currentIndex)
+        }
+
         if (activeDist <= profile.nowAlertMeters && nowAlertSentForIndex != currentIndex) {
             if (inIntersectionCooldown) {
                 return NavTickOutput(null, status, false, currentIndex)
@@ -136,6 +142,17 @@ class TmapNavEngine(
 
         return NavTickOutput(null, status, false, currentIndex)
     }
+
+    /** v0.6.0: 접근 카운트다운/주기 갱신용 HUD 메시지 (기존 호환 기호 재사용) */
+    fun buildApproachMessage(waypointIndex: Int, distanceMeters: Int): HudMessage? {
+        val active = route.waypoints.getOrNull(waypointIndex) ?: return null
+        val next = route.waypoints.getOrNull(waypointIndex + 1)
+        val detail = active.name.ifBlank { active.description }
+        return buildStepMessage(waypointLabel(active), "${distanceMeters}m 앞", detail, next, distanceMeters)
+    }
+
+    fun labelAt(waypointIndex: Int): String =
+        route.waypoints.getOrNull(waypointIndex)?.let { waypointLabel(it) }.orEmpty()
 
     private fun buildStepMessage(
         label: String,

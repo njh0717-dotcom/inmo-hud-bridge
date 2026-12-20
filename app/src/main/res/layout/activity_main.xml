@@ -1,244 +1,334 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/rootMain"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical">
+    android:layout_height="match_parent">
 
+    <!-- 풀스크린 지도 -->
+    <WebView
+        android:id="@+id/mapWebView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- 상단 플로팅: 검색바 + 이동수단 알약 + 검색 결과 -->
     <LinearLayout
         android:id="@+id/topBarContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/colorSurface"
-        android:elevation="4dp"
+        android:layout_gravity="top"
         android:orientation="vertical"
         android:paddingHorizontal="12dp"
-        android:paddingTop="10dp"
-        android:paddingBottom="8dp">
+        android:paddingTop="10dp">
 
-        <LinearLayout
+        <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            app:cardBackgroundColor="@color/card_white"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="6dp"
+            app:strokeWidth="0dp">
 
-            <EditText
-                android:id="@+id/etSearchQuery"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_weight="1"
-                android:hint="장소 검색 (예: 군산시청, 카페)"
-                android:imeOptions="actionSearch"
-                android:inputType="text"
-                android:paddingHorizontal="10dp"
-                android:singleLine="true"
-                android:textSize="14sp" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="16dp"
+                android:paddingEnd="6dp">
 
-            <Button
-                android:id="@+id/btnSearchPoi"
-                android:layout_width="wrap_content"
-                android:layout_height="44dp"
-                android:layout_marginStart="6dp"
-                android:minWidth="56dp"
-                android:paddingHorizontal="12dp"
-                android:text="검색"
-                android:textColor="#FFFFFF"
-                android:textSize="13sp" />
+                <EditText
+                    android:id="@+id/etSearchQuery"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@null"
+                    android:hint="장소 검색 (예: 군산시청, 카페)"
+                    android:imeOptions="actionSearch"
+                    android:inputType="text"
+                    android:singleLine="true"
+                    android:textColor="@color/ink"
+                    android:textColorHint="#94A3B8"
+                    android:textSize="15sp" />
 
-            <Button
-                android:id="@+id/btnOpenSettings"
-                style="?attr/materialButtonOutlinedStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="44dp"
-                android:layout_marginStart="6dp"
-                android:minWidth="54dp"
-                android:paddingHorizontal="10dp"
-                android:text="⚙ 설정"
-                android:textSize="13sp" />
-        </LinearLayout>
+                <Button
+                    android:id="@+id/btnSearchPoi"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="12dp"
+                    android:text="검색"
+                    android:textColor="@color/kakao_blue"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <ImageButton
+                    android:id="@+id/btnOpenSettings"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="설정"
+                    android:src="@drawable/ic_settings" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="8dp"
             android:scrollbars="none">
 
-            <RadioGroup
+            <LinearLayout
                 android:id="@+id/rgMode"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal">
 
-                <RadioButton
-                    android:id="@+id/rbTmapWalk"
+                <TextView
+                    android:id="@+id/chipTmapWalk"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:layout_marginEnd="8dp"
-                    android:text="TMAP 도보"
-                    android:textSize="12sp" />
+                    android:background="@drawable/bg_pill"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:minWidth="64dp"
+                    android:paddingHorizontal="14dp"
+                    android:text="도보(TMAP)"
+                    android:textColor="@color/pill_text"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
 
-                <RadioButton
-                    android:id="@+id/rbKakaoWalk"
+                <TextView
+                    android:id="@+id/chipKakaoWalk"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:layout_marginEnd="8dp"
-                    android:text="카·도보"
-                    android:textSize="12sp" />
+                    android:background="@drawable/bg_pill"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:minWidth="64dp"
+                    android:paddingHorizontal="14dp"
+                    android:text="도보(카카오)"
+                    android:textColor="@color/pill_text"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
 
-                <RadioButton
-                    android:id="@+id/rbKakaoBike"
+                <TextView
+                    android:id="@+id/chipKakaoBike"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:layout_marginEnd="8dp"
-                    android:text="카·자전거"
-                    android:textSize="12sp" />
+                    android:background="@drawable/bg_pill"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:minWidth="64dp"
+                    android:paddingHorizontal="14dp"
+                    android:text="자전거"
+                    android:textColor="@color/pill_text"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
 
-                <RadioButton
-                    android:id="@+id/rbKakaoTransit"
+                <TextView
+                    android:id="@+id/chipKakaoTransit"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
-                    android:text="카·대중교통"
-                    android:textSize="12sp" />
-            </RadioGroup>
+                    android:layout_height="36dp"
+                    android:layout_marginEnd="0dp"
+                    android:background="@drawable/bg_pill"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:minWidth="64dp"
+                    android:paddingHorizontal="14dp"
+                    android:text="대중교통"
+                    android:textColor="@color/pill_text"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
         </HorizontalScrollView>
 
-        <ScrollView
-            android:id="@+id/scrollPoiResults"
-            android:layout_width="match_parent"
-            android:layout_height="180dp"
-            android:visibility="gone">
-
-            <LinearLayout
-                android:id="@+id/layoutPoiResults"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:orientation="vertical" />
-        </ScrollView>
-    </LinearLayout>
-
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
-
-        <WebView
-            android:id="@+id/mapWebView"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent" />
-
-        <Button
-            android:id="@+id/btnCenterMe"
-            style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:layout_gravity="bottom|end"
-            android:layout_margin="12dp"
-            android:backgroundTint="#E6FFFFFF"
-            android:minWidth="0dp"
-            android:paddingHorizontal="12dp"
-            android:text="◎ 내 위치"
-            android:textColor="#0F172A"
-            android:textSize="12sp" />
-    </FrameLayout>
-
-    <LinearLayout
-        android:id="@+id/bottomPanel"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="?attr/colorSurface"
-        android:elevation="8dp"
-        android:orientation="vertical"
-        android:paddingHorizontal="12dp"
-        android:paddingTop="10dp"
-        android:paddingBottom="12dp">
-
-        <TextView
-            android:id="@+id/tvNavState"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="#140F766E"
-            android:padding="10dp"
-            android:text="안내 대기 중 — 위에서 목적지를 검색하세요"
-            android:textSize="13sp" />
-
-        <LinearLayout
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardPoiResults"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:orientation="horizontal">
+            android:visibility="gone"
+            app:cardBackgroundColor="@color/card_white"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="6dp"
+            app:strokeWidth="0dp">
 
-            <Button
-                android:id="@+id/btnStartTmapNav"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="0dp"
-                android:layout_marginEnd="3dp"
-                android:layout_weight="1.15"
-                android:ellipsize="none"
-                android:includeFontPadding="false"
-                android:insetLeft="0dp"
-                android:insetRight="0dp"
-                android:maxLines="1"
-                android:minWidth="0dp"
-                android:paddingHorizontal="4dp"
-                android:text="HUD 시작"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp" />
+            <ScrollView
+                android:id="@+id/scrollPoiResults"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
 
-            <Button
-                android:id="@+id/btnOpenMapApp"
-                style="?attr/materialButtonOutlinedStyle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="3dp"
-                android:layout_marginEnd="3dp"
-                android:layout_weight="1"
-                android:ellipsize="none"
-                android:includeFontPadding="false"
-                android:insetLeft="0dp"
-                android:insetRight="0dp"
-                android:maxLines="1"
-                android:minWidth="0dp"
-                android:paddingHorizontal="4dp"
-                android:text="지도앱"
-                android:textSize="12sp" />
-
-            <Button
-                android:id="@+id/btnStopTmapNav"
-                style="?attr/materialButtonOutlinedStyle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="3dp"
-                android:layout_marginEnd="3dp"
-                android:layout_weight="0.85"
-                android:ellipsize="none"
-                android:includeFontPadding="false"
-                android:insetLeft="0dp"
-                android:insetRight="0dp"
-                android:maxLines="1"
-                android:minWidth="0dp"
-                android:paddingHorizontal="4dp"
-                android:text="종료"
-                android:textSize="12sp" />
-
-            <Button
-                android:id="@+id/btnTestHud"
-                style="?attr/materialButtonOutlinedStyle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="3dp"
-                android:layout_marginEnd="0dp"
-                android:layout_weight="0.95"
-                android:ellipsize="none"
-                android:includeFontPadding="false"
-                android:insetLeft="0dp"
-                android:insetRight="0dp"
-                android:maxLines="1"
-                android:minWidth="0dp"
-                android:paddingHorizontal="4dp"
-                android:text="테스트"
-                android:textSize="12sp" />
-        </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/layoutPoiResults"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </ScrollView>
+        </com.google.android.material.card.MaterialCardView>
     </LinearLayout>
-</LinearLayout>
+
+    <!-- 하단: 내 위치 원형 버튼 + 바텀 카드 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:orientation="vertical">
+
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/btnCenterMe"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="end"
+            android:layout_marginEnd="14dp"
+            android:layout_marginBottom="12dp"
+            android:clickable="true"
+            android:contentDescription="내 위치"
+            android:focusable="true"
+            app:cardBackgroundColor="@color/card_white"
+            app:cardCornerRadius="24dp"
+            app:cardElevation="8dp"
+            app:strokeWidth="0dp">
+
+            <ImageView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_my_location" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:cardBackgroundColor="@color/card_white"
+            app:cardElevation="16dp"
+            app:shapeAppearance="@style/ShapeAppearance.InmoBottomCard"
+            app:strokeWidth="0dp">
+
+            <LinearLayout
+                android:id="@+id/bottomPanel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="20dp"
+                android:paddingTop="18dp"
+                android:paddingBottom="16dp">
+
+                <!-- 경로 요약: 예상 소요시간(강조) · 거리 · 도착 예정 -->
+                <LinearLayout
+                    android:id="@+id/layoutRouteSummary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:baselineAligned="true"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/tvEta"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/kakao_blue"
+                        android:textSize="26sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvRouteDistance"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:textColor="@color/ink"
+                        android:textSize="16sp" />
+
+                    <TextView
+                        android:id="@+id/tvArrivalTime"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:textColor="@color/gray_text"
+                        android:textSize="14sp" />
+                </LinearLayout>
+
+                <!-- 안내 중: 다음 회전 요약 배너 -->
+                <TextView
+                    android:id="@+id/tvNextTurn"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_banner"
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="12dp"
+                    android:textColor="@color/kakao_blue_dark"
+                    android:textSize="17sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/tvNavState"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="안내 대기 중 — 위에서 목적지를 검색하세요"
+                    android:textColor="@color/gray_text"
+                    android:textSize="13sp" />
+
+                <!-- 대기 상태 버튼 -->
+                <LinearLayout
+                    android:id="@+id/layoutIdleButtons"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/btnStartTmapNav"
+                        android:layout_width="0dp"
+                        android:layout_height="52dp"
+                        android:layout_marginEnd="8dp"
+                        android:layout_weight="1.6"
+                        android:backgroundTint="@color/kakao_blue"
+                        android:text="HUD 안내 시작"
+                        android:textColor="#FFFFFF"
+                        android:textSize="16sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="14dp" />
+
+                    <Button
+                        android:id="@+id/btnOpenMapApp"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="52dp"
+                        android:layout_weight="1"
+                        android:text="지도앱"
+                        android:textColor="@color/kakao_blue"
+                        android:textSize="15sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="14dp"
+                        app:strokeColor="@color/kakao_blue" />
+                </LinearLayout>
+
+                <!-- 안내 중 버튼 -->
+                <Button
+                    android:id="@+id/btnStopTmapNav"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="12dp"
+                    android:backgroundTint="@color/coral"
+                    android:text="안내 종료"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:visibility="gone"
+                    app:cornerRadius="14dp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+    </LinearLayout>
+</FrameLayout>

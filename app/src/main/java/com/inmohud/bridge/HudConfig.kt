@@ -78,7 +78,10 @@ object HudConfig {
 
     private const val KEY_TMAP_APP_KEY = "tmap_app_key"
     private const val KEY_KAKAO_REST_KEY = "kakao_rest_api_key"
+    private const val KEY_KAKAO_JS_KEY = "kakao_js_key"
     private const val KEY_ROUTE_MODE = "route_mode"
+    private const val KEY_REFRESH_MODE = "hud_refresh_mode"
+    private const val KEY_TTS_ENABLED = "tts_enabled"
 
     private const val KEY_HUD_ONE_LINE = "hud_one_line_summary"
     private const val KEY_HUD_DETAIL_TEXT = "hud_detail_text"
@@ -127,6 +130,26 @@ object HudConfig {
         prefs(context).edit().putString(KEY_KAKAO_REST_KEY, key.trim()).apply()
     }
 
+    /** 카카오맵 Web(JS) SDK용 JavaScript 키 — 기기 SharedPreferences에만 저장(로그/커밋 금지) */
+    fun getKakaoJsKey(context: Context): String =
+        prefs(context).getString(KEY_KAKAO_JS_KEY, "").orEmpty().trim()
+
+    fun setKakaoJsKey(context: Context, key: String) {
+        prefs(context).edit().putString(KEY_KAKAO_JS_KEY, key.trim()).apply()
+    }
+
+    fun getRefreshMode(context: Context): HudRefreshMode =
+        HudRefreshMode.fromId(prefs(context).getString(KEY_REFRESH_MODE, HudRefreshMode.ADAPTIVE.id))
+
+    fun setRefreshMode(context: Context, mode: HudRefreshMode) {
+        prefs(context).edit().putString(KEY_REFRESH_MODE, mode.id).apply()
+    }
+
+    fun isTtsEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_TTS_ENABLED, true)
+    fun setTtsEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_TTS_ENABLED, enabled).apply()
+    }
+
     fun getRouteMode(context: Context): RouteMode =
         RouteMode.fromId(prefs(context).getString(KEY_ROUTE_MODE, RouteMode.TMAP_WALK.id))
 
@@ -149,7 +172,7 @@ object HudConfig {
         prefs(context).edit().putBoolean(KEY_HUD_BIG_PICTURE, enabled).apply()
     }
 
-    fun isAutoOpenMapAppEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_AUTO_OPEN_MAP_APP, true)
+    fun isAutoOpenMapAppEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_AUTO_OPEN_MAP_APP, false)
     fun setAutoOpenMapAppEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_AUTO_OPEN_MAP_APP, enabled).apply()
     }

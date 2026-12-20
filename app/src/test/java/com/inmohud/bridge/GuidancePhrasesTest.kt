@@ -19,9 +19,9 @@ class GuidancePhrasesTest {
 
     @Test
     fun phrases() {
-        assertEquals("50미터 앞 우회전", GuidancePhrases.approach(50, "▶ 우회전"))
-        assertEquals("30미터 앞 안내 지점", GuidancePhrases.approach(30, "▲"))
-        assertEquals("다음 안내는 120미터 앞 좌회전입니다", GuidancePhrases.afterTurn(120, "◀ 좌회전"))
+        assertEquals("50미터 앞에서 우회전하세요.", GuidancePhrases.approach(50, "▶ 우회전"))
+        assertEquals("30미터 직진하세요.", GuidancePhrases.approach(30, "▲"))
+        assertEquals("이어서 120미터 앞에서 좌회전하세요.", GuidancePhrases.afterTurn(120, "◀ 좌회전"))
         assertTrue(GuidancePhrases.OFF_ROUTE.contains("이탈"))
         assertTrue(GuidancePhrases.ARRIVAL.contains("도착"))
     }

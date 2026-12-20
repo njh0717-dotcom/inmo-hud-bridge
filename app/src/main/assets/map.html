@@ -67,6 +67,7 @@
       background: #ffffff;
       border: 2px solid #2563eb;
     }
+    .pin-temp { background: #f97316; }
     .hi-dot {
       width: 14px;
       height: 14px;
@@ -91,7 +92,7 @@
       var container = document.getElementById("map");
 
       // 엔진(카카오/MapLibre)과 무관한 공통 상태: 폴백 시 그대로 다시 그린다.
-      var state = { user: null, dest: null, route: null, active: null, follow: true };
+      var state = { user: null, dest: null, route: null, active: null, temp: null, follow: true };
       var adapter = null;
       var engineName = "none";
       var fellBack = false;
@@ -103,6 +104,19 @@
           }
         } catch (e) {}
       }
+
+      // 지도 탭 → 앱(좌표만 전달). 더블탭 줌과 구분하기 위해 280ms 디바운스, 드래그 직후 탭은 무시.
+      var tapTimer = null;
+      function queueTap(lat, lon) {
+        if (isNaN(lat) || isNaN(lon)) return;
+        clearTimeout(tapTimer);
+        tapTimer = setTimeout(function () {
+          try {
+            if (window.InmoBridge && window.InmoBridge.onMapTap) window.InmoBridge.onMapTap(lat, lon);
+          } catch (e) {}
+        }, 280);
+      }
+      function cancelTap() { clearTimeout(tapTimer); }
 
       function el(cls, text) {
         var d = document.createElement("div");
@@ -132,6 +146,11 @@
         var border = null, line = null, wpOvs = [];
 
         maps.event.addListener(map, "dragstart", function () { state.follow = false; });
+        maps.event.addListener(map, "click", function (e) {
+          if (e && e.latLng) queueTap(e.latLng.getLat(), e.latLng.getLng());
+        });
+        maps.event.addListener(map, "dblclick", cancelTap);
+        var tempOv = null;
         // 도메인 미등록·키 오류 등으로 타일이 안 뜨면 폴백
         var tilesTimer = setTimeout(function () { onFail("tiles-timeout"); }, 10000);
         maps.event.addListener(map, "tilesloaded", function () { clearTimeout(tilesTimer); });
@@ -168,6 +187,11 @@
             map.setCenter(ll(lat, lon));
             map.setLevel(3);
           },
+          setTemp: function (lat, lon) {
+            tempOv = drop(tempOv);
+            tempOv = overlay(lat, lon, el("pin pin-temp", "선택"), 1, 9);
+          },
+          clearTemp: function () { tempOv = drop(tempOv); },
           clearRoute: function () {
             border = drop(border); line = drop(line);
             startOv = drop(startOv); hiOv = drop(hiOv);
@@ -200,7 +224,7 @@
           },
           destroy: function () {
             clearTimeout(tilesTimer);
-            try { a.clearRoute(); userOv = drop(userOv); destOv = drop(destOv); } catch (e) {}
+            try { a.clearRoute(); a.clearTemp(); userOv = drop(userOv); destOv = drop(destOv); } catch (e) {}
           }
         };
         return a;
@@ -251,6 +275,9 @@
           }
         }, 15000);
         map.on("dragstart", function () { state.follow = false; });
+        map.on("click", function (e) { if (e && e.lngLat) queueTap(e.lngLat.lat, e.lngLat.lng); });
+        map.on("dblclick", cancelTap);
+        var tempMk = null;
 
         function setRouteData(path) {
           var src = map.getSource("route");
@@ -281,6 +308,11 @@
             destMk = marker(el("pin pin-end", "도착"), "bottom", lat, lon);
             map.easeTo({ center: [lon, lat], zoom: 16 });
           },
+          setTemp: function (lat, lon) {
+            tempMk = rm(tempMk);
+            tempMk = marker(el("pin pin-temp", "선택"), "bottom", lat, lon);
+          },
+          clearTemp: function () { tempMk = rm(tempMk); },
           clearRoute: function () {
             startMk = rm(startMk); hiMk = rm(hiMk);
             for (var i = 0; i < wpMks.length; i++) wpMks[i].remove();
@@ -309,7 +341,7 @@
           },
           destroy: function () {
             clearTimeout(loadTimer);
-            try { map.remove(); } catch (e) {}
+            try { a.clearTemp(); map.remove(); } catch (e) {}
           }
         };
         return a;
@@ -325,6 +357,7 @@
             adapter.setDest(state.dest.lat, state.dest.lon, state.dest.label);
           }
           if (state.active) adapter.highlight(state.active.lat, state.active.lon);
+          if (state.temp) adapter.setTemp(state.temp.lat, state.temp.lon);
         } catch (e) {}
       }
 
@@ -423,6 +456,16 @@
         if (isNaN(lat) || isNaN(lon)) return;
         state.active = { lat: lat, lon: lon, label: label || "" };
         if (adapter) adapter.highlight(lat, lon);
+      };
+      // 지도 탭 임시 핀(확정 전): 진행 중 경로/목적지는 건드리지 않는다.
+      window.setTempPin = function (lat, lon) {
+        if (isNaN(lat) || isNaN(lon)) return;
+        state.temp = { lat: lat, lon: lon };
+        if (adapter) adapter.setTemp(lat, lon);
+      };
+      window.clearTempPin = function () {
+        state.temp = null;
+        if (adapter) adapter.clearTemp();
       };
       window.getMapEngine = function () { return engineName; };
 

@@ -151,3 +151,29 @@
 - 카카오 REST 길찾기(도보/자전거/대중교통) 응답 스키마는 공식 문서화가 불완전해 기존대로 미검증(대체 키·보정 로직으로 완화).
 - 이미 자동 열기 토글을 저장한 기기는 이전 값 유지(기본값은 미설정 기기에만 적용). 권한·TTS 음성 데이터·INMO GO3 표시·알림 액션 노출(IMPORTANCE_MIN 채널은 확장 시에만 표시)은 실기기 확인 필요.
 - 터널·지하철 구간 GPS 불량 시 이탈 경고가 늦거나 누락될 수 있음(저정확도 fix 제외 정책).
+
+## v0.6.1 (알림 단일화 · 지도 탭 1탭 길찾기 · 자연어 TTS) 검수 — 2026-12-21
+정적 검수(Claude Sonnet) + 컨테이너 로컬 검증(`gradle testDebugUnitTest assembleDebug` 실행: 75 테스트 통과, APK versionCode 9 / versionName 0.6.1) + map.html 스텁 하네스(탭·더블탭·임시 핀, MapLibre/카카오 양쪽). 최종 검증은 GitHub Actions.
+
+### 변경
+- **알림 단일화**: `HudNotificationPublisher`를 `NavNotificationPlan`(순수 스펙) 기반으로 재작성. 서비스 `startForeground()`와 모든 HUD 갱신(카운트다운·이탈·도착)이 같은 ID 1001·같은 채널(`inmo_hud_nav_channel`)을 사용. 첫 알림부터 `buildStartMessage()`의 실제 길안내 문구를 표시하고 'GPS 길안내 추적 중' 문구·`tmap_service_status_channel`(IMPORTANCE_MIN)은 제거(채널 삭제). `안내 종료` Action은 이 알림에 항상 부착(+본문 탭 시 앱 열기). 안경 깨움 정책: 채널 IMPORTANCE_DEFAULT(사운드/진동 off, 기존 HUD 정책 유지, 기존 채널 중요도가 낮으면 삭제 후 재생성), `setOnlyAlertOnce(false)`, 갱신마다 `setWhen(now)`+`setShowWhen(true)`, `FOREGROUND_SERVICE_IMMEDIATE`.
+- **알림 수명주기**: 사용자 종료는 `STOP_FOREGROUND_REMOVE`+`cancel(1001)`. 도착은 `STOP_FOREGROUND_DETACH` 후 같은 ID로 '종료 버튼 없는·스와이프 가능한' 마지막 알림으로 교체(도착 알림이 서비스 종료와 함께 사라지지 않음). 종료 후 늦게 완료된 지도 비트맵 갱신이 알림을 되살리지 않도록 `publishNav`는 `navigating` 가드. 외부 지도 알림 브리지·HUD 테스트는 별도 ID 1003으로 분리해 길안내 알림(및 종료 버튼)을 덮어쓰지 않음.
+- **지도 탭 길찾기**: map.html에 카카오/MapLibre 양쪽 `click` 핸들러(280ms 디바운스로 더블탭 줌과 구분, `dblclick`이면 취소) → `InmoBridge.onMapTap(lat, lon)`(숫자·범위 검증) → 임시 핀('선택') + `KakaoApiClient.reverseGeocode`(coord2address, 키는 Authorization 헤더) → 하단 카드에 장소명(건물명 → 도로명 → 지번 → '선택한 위치')·주소·`여기로 길찾기`/`취소`. 확인 전에는 진행 중 경로·목적지·미리보기 경로를 건드리지 않음. 확인 시 `onPoiSelected` 경로로 현재 이동수단의 소요시간·거리·ETA 즉시 계산. 안내 중 탭은 안내 보호를 위해 무시(토스트), 안내 시작 시 대기 중 후보 자동 해제, 레이스 방지용 `tapSeq`, REST 키 없으면 주소 없이도 좌표로 길찾기 가능(안내 문구 표시), 지도 폴백/리로드 시 임시 핀 재적용.
+- **자연어 TTS**: `NaturalSpeech.kt`(`buildNaturalKoreanSpeech`, `buildApproachSpeech`, `buildAfterTurnSpeech`) — 기호(▲▶◀▼→◎·대괄호 태그) 제거, m/km → 미터/킬로미터, 괄호 속 도로명은 "X에서"로 앞배치(도로명 아닌 괄호는 버림), 회전("N미터 앞에서 좌회전하세요"), 횡단/육교/계단/지하/승강기("N미터 앞 횡단보도를 건너세요"), 버스·지하철 승하차, 이탈, 도착("목적지에 도착했습니다"), "▲ 40m → …" 직진 후 문장 결합. `GuidancePhrases.approach/afterTurn`이 이를 사용.
+- 버전: versionCode 9 / versionName 0.6.1, WebView User-Agent·Pages 제목/본문·README 0.6.1.
+- **테스트(신규 27개, 총 75개)**: NaturalSpeechTest(12), KakaoAddressParserTest(6: 건물명 우선/빈 건물명/null 도로명주소/JSON null≠"null"/빈·깨진 응답/URL), NavNotificationPlanTest(8: 첫 알림 실텍스트·단일 ID·외부 ID 분리·종료 버튼·도착 최종 알림·깨움 정책·빈 메시지·bigText), 기존 GuidanceTracker/GuidancePhrases 기대 문구를 새 문장으로 갱신.
+
+### 검수 중 발견·수정
+- 로컬 테스트에서 버스 승차가 "300미터 직진 후 버스 100번 승차하세요"로 읽히는 문장 오류 발견 → 대중교통 구간은 "N미터 앞 …" 형식으로 수정.
+- 단일 알림 전환 시 도착 알림이 `stopForeground(REMOVE)`로 즉시 사라질 위험(기존에는 별도 HUD 알림이 남음) → DETACH + 최종 알림 교체로 해결.
+- 지도 비트맵 비동기 갱신이 종료 뒤 알림을 되살릴 수 있는 레이스 → navigating 가드.
+
+### 확인 OK
+- 서명키(.p12)·GitHub Secrets·build.yml 서명 단계 무변경. 키 하드코딩/로그 없음(REST 키는 헤더, JS 키는 HTML 메모리). `allowBackup=false` 유지.
+- INMO GO3 호환 기호·BigPictureStyle 기본 OFF 유지(알림 본문 문자열은 기존 `buildStepMessage` 그대로, 음성만 자연어화).
+
+### 알려진 한계
+- 카카오 coord2address는 도로명 주소가 있는 건물에서만 `building_name`을 반환(공원·상점 등 POI 이름은 아님). 건물명이 없으면 도로명/지번 주소를 장소명으로 표시.
+- 자유 문장(카카오 guidance)은 규칙 기반 변환이라 예상 밖 문구는 단위·기호만 정리해 그대로 읽음. 지하철 하차는 "지하철 OO역 하차하세요" 수준.
+- 안내 중 지도 탭은 무시(목적지 변경은 안내 종료 후). 알림 채널 중요도는 사용자가 시스템 설정에서 낮춘 경우 앱이 재생성하지만 사용자가 직접 설정한 알림 동작은 OS가 유지.
+- 알림 확장 시 종료 버튼 노출·INMO GO3 깨움 동작·TTS 음성은 실기기 확인 필요.

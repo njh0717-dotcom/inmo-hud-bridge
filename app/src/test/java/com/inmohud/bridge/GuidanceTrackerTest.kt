@@ -57,7 +57,7 @@ class GuidanceTrackerTest {
 
         val o50 = t.onFix(south(49.0), lon0, 3_000L, 0)
         assertTrue(o50.hud!!.title.contains("50m"))
-        assertEquals("50미터 앞 우회전", o50.speech)
+        assertEquals("50미터 앞에서 우회전하세요.", o50.speech)
 
         val o30 = t.onFix(south(29.0), lon0, 4_000L, 0)
         assertTrue(o30.hud!!.title.contains("30m"))
@@ -65,7 +65,7 @@ class GuidanceTrackerTest {
 
         val o15 = t.onFix(south(14.0), lon0, 5_000L, 0)
         assertTrue(o15.hud!!.title.contains("15m"))
-        assertEquals("15미터 앞 우회전", o15.speech)
+        assertEquals("15미터 앞에서 우회전하세요.", o15.speech)
 
         // 15m 이후 재발송 없음
         assertNull(t.onFix(south(12.0), lon0, 6_000L, 0).hud)
@@ -171,7 +171,7 @@ class GuidanceTrackerTest {
         // 엔진이 다음 웨이포인트(1)로 진행한 뒤의 fix (경로선 위, 도착지까지 약 85m)
         val out = t.onFix(35.9680, 126.73605, 10_000L, 1)
         assertNotNull(out.speech)
-        assertTrue(out.speech!!.startsWith("다음 안내는"))
+        assertTrue(out.speech!!.startsWith("이어서 "))
         assertTrue(out.speech!!.contains("미터 앞"))
     }
 
@@ -192,7 +192,7 @@ class GuidanceTrackerTest {
         // 120m 구간: 화면 + 음성
         val o120 = t.onFix(south(118.0), lon0, 5_000L, 0)
         assertTrue(o120.hud!!.title.contains("120m"))
-        assertEquals("120미터 앞 우회전", o120.speech)
+        assertEquals("120미터 앞에서 우회전하세요.", o120.speech)
     }
 
     @Test

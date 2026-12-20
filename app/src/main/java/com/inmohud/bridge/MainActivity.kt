@@ -48,6 +48,12 @@ class MainActivity : AppCompatActivity(), LocationListener {
     private var previewLocationManager: LocationManager? = null
     private var lastNavigating = false
 
+    /** 지도 탭 후보(확정 전). 확정 버튼을 누르기 전에는 진행 중 경로/목적지를 바꾸지 않는다. */
+    private data class TapCandidate(val lat: Double, val lon: Double, val place: TappedPlace?)
+
+    private var pendingTap: TapCandidate? = null
+    private var tapSeq = 0
+
     private val modeChips by lazy {
         mapOf(
             RouteMode.TMAP_WALK to binding.chipTmapWalk,
@@ -91,6 +97,7 @@ class MainActivity : AppCompatActivity(), LocationListener {
         runOnUiThread {
             if (!isDestroyed && !isFinishing) {
                 lastNavigating = active
+                if (active) clearPendingTap()
                 if (!active) {
                     previewRoute = null
                     evalMapJs("window.clearRouteOverlay();")
@@ -102,6 +109,11 @@ class MainActivity : AppCompatActivity(), LocationListener {
 
     /** 지도 WebView → 앱: 사용 중인 지도 엔진(카카오/MapLibre) 통지. 입력은 화이트리스트로 검증. */
     private inner class MapBridge {
+        @JavascriptInterface
+        fun onMapTap(lat: Double, lon: Double) {
+            onMapTapped(lat, lon)
+        }
+
         @JavascriptInterface
         fun onMapEngine(engine: String?, reason: String?) {
             val e = engine.orEmpty().take(12)
@@ -119,6 +131,14 @@ class MainActivity : AppCompatActivity(), LocationListener {
                     ).show()
                 }
             }
+        }
+    }
+
+    /** 지도 WebView → 앱: 사용자가 지도를 탭한 좌표. 숫자 범위만 검증하고 UI 스레드에서 처리한다. */
+    private fun onMapTapped(lat: Double, lon: Double) {
+        if (!lat.isFinite() || !lon.isFinite() || lat !in -90.0..90.0 || lon !in -180.0..180.0) return
+        runOnUiThread {
+            if (!isDestroyed && !isFinishing) handleMapTap(lat, lon)
         }
     }
 
@@ -162,7 +182,7 @@ class MainActivity : AppCompatActivity(), LocationListener {
             javaScriptEnabled = true
             domStorageEnabled = true
             cacheMode = WebSettings.LOAD_DEFAULT
-            userAgentString = "InmoHudBridge/0.6.0 (Android)"
+            userAgentString = "InmoHudBridge/0.6.1 (Android)"
         }
         webView.addJavascriptInterface(MapBridge(), "InmoBridge")
         webView.webViewClient = object : WebViewClient() {
@@ -276,6 +296,7 @@ class MainActivity : AppCompatActivity(), LocationListener {
                 evalMapJs("window.setDestinationPin(${poi.lat}, ${poi.lon}, ${JSONObject.quote(poi.name)});")
             }
         }
+        pendingTap?.let { evalMapJs("window.setTempPin(${it.lat}, ${it.lon});") }
     }
 
     private fun syncModeSelection() {
@@ -326,6 +347,11 @@ class MainActivity : AppCompatActivity(), LocationListener {
         }
 
         binding.btnOpenMapApp.setOnClickListener { openKakaoMapRoute(manual = true) }
+        binding.btnTapRoute.setOnClickListener { confirmTapDestination() }
+        binding.btnTapCancel.setOnClickListener {
+            clearPendingTap()
+            renderBottomCard()
+        }
 
         binding.btnCenterMe.setOnClickListener {
             val loc = getBestLastKnownLocation()
@@ -339,6 +365,21 @@ class MainActivity : AppCompatActivity(), LocationListener {
     /** 하단 바텀 카드: 대기(요약 + 시작/지도앱) · 안내 중(요약 + 다음 회전 배너 + 종료) */
     private fun renderBottomCard() {
         val nav = TmapNavSession.navigating
+
+        // 지도 탭 후보: 장소명(건물명 우선) + 주소 + '여기로 길찾기' (안내 중에는 표시하지 않음)
+        val tap = pendingTap
+        if (tap != null && !nav) {
+            binding.layoutTapCandidate.visibility = View.VISIBLE
+            binding.tvTapName.text = tap.place?.name ?: "주소 확인 중..."
+            binding.tvTapAddress.text = tap.place?.address ?: ""
+            binding.btnTapRoute.isEnabled = tap.place != null
+            binding.layoutRouteSummary.visibility = View.GONE
+            binding.layoutIdleButtons.visibility = View.GONE
+            binding.btnStopTmapNav.visibility = View.GONE
+            binding.tvNextTurn.visibility = View.GONE
+            return
+        }
+        binding.layoutTapCandidate.visibility = View.GONE
         val route = if (nav) (TmapNavSession.activeRoute ?: previewRoute) else previewRoute
 
         if (route != null) {
@@ -424,6 +465,8 @@ class MainActivity : AppCompatActivity(), LocationListener {
             binding.tvNavState.text = "검색 결과가 없습니다."
             return
         }
+        clearPendingTap()
+        renderBottomCard()
         binding.cardPoiResults.visibility = View.VISIBLE
         binding.tvNavState.text = "검색 결과 ${pois.size}건 — 목적지를 선택하세요."
         val maxHeightPx = (260 * resources.displayMetrics.density).toInt()
@@ -440,7 +483,73 @@ class MainActivity : AppCompatActivity(), LocationListener {
         }
     }
 
+    /**
+     * 지도 탭: 임시 핀 + 주소(건물명) 조회 후 하단 카드에 확인 버튼을 보여 준다.
+     * 안내 중에는 탭을 무시해 진행 중인 안내가 끊기지 않게 한다.
+     */
+    private fun handleMapTap(lat: Double, lon: Double) {
+        if (TmapNavSession.navigating) {
+            Toast.makeText(this, "안내 중에는 지도를 탭해도 목적지가 바뀌지 않습니다. 안내를 종료한 뒤 선택해 주세요.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        binding.cardPoiResults.visibility = View.GONE
+        pendingTap = TapCandidate(lat, lon, null)
+        evalMapJs("window.setTempPin($lat, $lon);")
+        renderBottomCard()
+
+        val seq = ++tapSeq
+        val kakaoKey = HudConfig.getKakaoRestKey(this)
+        if (kakaoKey.isBlank()) {
+            resolveTap(
+                seq,
+                KakaoAddressParser.unresolved().copy(address = "설정에서 카카오 REST API Key를 저장하면 주소가 표시됩니다")
+            )
+            return
+        }
+        try {
+            ioExecutor.execute {
+                val place = try {
+                    KakaoApiClient.reverseGeocode(kakaoKey, lat, lon)
+                } catch (e: Exception) {
+                    InspectorLogStore.appendSimple("주소 조회 실패: ${e.message}")
+                    KakaoAddressParser.unresolved()
+                }
+                runOnUiThread { resolveTap(seq, place) }
+            }
+        } catch (_: RejectedExecutionException) {
+        }
+    }
+
+    private fun resolveTap(seq: Int, place: TappedPlace) {
+        if (isDestroyed || isFinishing || seq != tapSeq) return
+        val tap = pendingTap ?: return
+        pendingTap = tap.copy(place = place)
+        renderBottomCard()
+    }
+
+    private fun clearPendingTap() {
+        tapSeq++
+        if (pendingTap != null) {
+            pendingTap = null
+            evalMapJs("window.clearTempPin();")
+        }
+    }
+
+    /** '여기로 길찾기': 후보 지점을 목적지로 확정하고 현재 이동수단으로 경로·ETA를 계산한다. */
+    private fun confirmTapDestination() {
+        val tap = pendingTap ?: return
+        val place = tap.place ?: return
+        if (TmapNavSession.navigating) {
+            clearPendingTap()
+            renderBottomCard()
+            return
+        }
+        clearPendingTap()
+        onPoiSelected(TmapPoi(place.name, place.address, tap.lat, tap.lon))
+    }
+
     private fun onPoiSelected(poi: TmapPoi) {
+        clearPendingTap()
         selectedPoi = poi
         previewRoute = null
         binding.cardPoiResults.visibility = View.GONE
@@ -555,6 +664,7 @@ class MainActivity : AppCompatActivity(), LocationListener {
     }
 
     private fun beginNavigation(route: TmapPedestrianRoute) {
+        clearPendingTap()
         TmapNavSession.activeRoute = route
         renderRouteOnMap(route)
         val intent = Intent(this, TmapNavigationService::class.java).apply {

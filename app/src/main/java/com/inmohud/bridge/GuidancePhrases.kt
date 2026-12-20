@@ -10,16 +10,13 @@ object GuidancePhrases {
     fun speechLabel(label: String): String =
         label.replace(SYMBOLS, " ").replace(SPACES, " ").trim()
 
-    fun approach(distanceMeters: Int, label: String): String {
-        val text = speechLabel(label).ifBlank { "안내 지점" }
-        return "${distanceMeters}미터 앞 $text"
-    }
+    /** v0.6.1: 기호·괄호를 그대로 읽지 않고 자연스러운 안내 문장으로 변환 */
+    fun approach(distanceMeters: Int, label: String): String =
+        buildApproachSpeech(distanceMeters, label).ifBlank { "${distanceMeters}미터 앞 안내 지점입니다." }
 
     /** 회전 직후 안내 */
-    fun afterTurn(nextDistanceMeters: Int, nextLabel: String): String {
-        val text = speechLabel(nextLabel).ifBlank { "안내 지점" }
-        return "다음 안내는 ${nextDistanceMeters}미터 앞 ${text}입니다"
-    }
+    fun afterTurn(nextDistanceMeters: Int, nextLabel: String): String =
+        buildAfterTurnSpeech(nextDistanceMeters, nextLabel).ifBlank { "다음 안내 지점으로 이동하세요." }
 
     const val OFF_ROUTE = "경로를 이탈했습니다. 경로를 확인해 주세요"
     const val ARRIVAL = "목적지에 도착했습니다"

@@ -106,23 +106,39 @@ class TmapNavigationService : Service(), LocationListener {
         }
 
         val route = TmapNavSession.activeRoute
-        val destLabel = route?.destinationName ?: "안내"
-        val fgNotification = HudNotificationPublisher.buildServiceKeepAliveNotification(this, destLabel)
 
         if (!hasLocationPermission()) {
             stopSelf()
             return START_NOT_STICKY
         }
 
+        val options = HudDisplayOptions(
+            oneLineSummary = HudConfig.isOneLineSummaryEnabled(this),
+            detailText = HudConfig.isDetailTextEnabled(this),
+            bigPictureMap = HudConfig.isBigPictureMapEnabled(this)
+        )
+        // v0.6.0: 알림 타이밍은 GuidanceTracker(적응형 카운트다운/적극 모드), 통과·도착 진행은 엔진
+        val navEngine = route?.let {
+            TmapNavEngine(
+                it,
+                displayOptions = options,
+                profile = GuidancePolicy.engineProfile(it.mode),
+                emitStepAlerts = false
+            )
+        }
+
+        // v0.6.1: 'GPS 길안내 추적 중' 대신 실제 첫 길안내 텍스트를 단일 알림(ID 1001)으로 즉시 표시
+        val startMsg = navEngine?.buildStartMessage() ?: HudMessage(title = "안내를 종료합니다", body = "")
+        val fgNotification = HudNotificationPublisher.buildNavNotification(this, startMsg)
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(
-                    HudNotificationPublisher.SERVICE_NOTIFICATION_ID,
+                    HudNotificationPublisher.NAV_NOTIFICATION_ID,
                     fgNotification,
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
                 )
             } else {
-                startForeground(HudNotificationPublisher.SERVICE_NOTIFICATION_ID, fgNotification)
+                startForeground(HudNotificationPublisher.NAV_NOTIFICATION_ID, fgNotification)
             }
         } catch (e: SecurityException) {
             InspectorLogStore.appendSimple("포그라운드 위치 서비스 권한 오류: ${e.message}")
@@ -130,24 +146,12 @@ class TmapNavigationService : Service(), LocationListener {
             return START_NOT_STICKY
         }
 
-        if (route == null) {
+        if (route == null || navEngine == null) {
             stopNavigation("경로 데이터가 없어 안내를 종료했습니다.")
             return START_NOT_STICKY
         }
 
         activeMode = route.mode
-        val options = HudDisplayOptions(
-            oneLineSummary = HudConfig.isOneLineSummaryEnabled(this),
-            detailText = HudConfig.isDetailTextEnabled(this),
-            bigPictureMap = HudConfig.isBigPictureMapEnabled(this)
-        )
-        // v0.6.0: 알림 타이밍은 GuidanceTracker(적응형 카운트다운/적극 모드), 통과·도착 진행은 엔진
-        val navEngine = TmapNavEngine(
-            route,
-            displayOptions = options,
-            profile = GuidancePolicy.engineProfile(route.mode),
-            emitStepAlerts = false
-        )
         engine = navEngine
         val refreshMode = HudConfig.getRefreshMode(this)
         tracker = GuidanceTracker(
@@ -160,13 +164,15 @@ class TmapNavigationService : Service(), LocationListener {
         voice = if (HudConfig.isTtsEnabled(this)) VoiceGuide(this) else null
         mainHandler.removeCallbacks(finishRunnable)
 
-        val startMsg = navEngine.buildStartMessage()
+        // 알림 갱신 가드(navigating)가 켜진 뒤 지도 비트맵 첨부 갱신을 보낸다(같은 ID)
+        TmapNavSession.setNavigating(true)
         val firstWp = route.waypoints.firstOrNull()
-        dispatchHudWithOptionalMap(startMsg, firstWp?.lat, firstWp?.lon, options.bigPictureMap)
+        if (options.bigPictureMap) {
+            dispatchHudWithOptionalMap(startMsg, firstWp?.lat, firstWp?.lon, true)
+        }
         InspectorLogStore.appendSimple(
             "${route.mode.label} 시작 (${refreshMode.label}, TTS ${if (voice != null) "ON" else "OFF"}) -> ${startMsg.combined}"
         )
-        TmapNavSession.setNavigating(true)
         TmapNavSession.updateStatus("안내 중(${route.mode.label}): ${route.destinationName} (${TmapNavEngine.formatMeters(route.totalDistanceMeters)})")
 
         startLocationTracking()
@@ -203,12 +209,15 @@ class TmapNavigationService : Service(), LocationListener {
         TmapNavSession.updateLocation(NavLiveUpdate(location.latitude, location.longitude, tick.activeWaypointIndex))
 
         if (tick.arrived) {
-            if (tick.hudMessage != null) {
-                dispatchHud(tick.hudMessage, location.latitude, location.longitude)
-            }
+            val arrivalMsg = tick.hudMessage ?: HudMessage(title = "◎도착", body = "")
+            InspectorLogStore.appendSimple("${activeMode.label} HUD -> ${arrivalMsg.combined}")
             voice?.speak(GuidancePhrases.ARRIVAL, urgent = true, nowMs = now)
-            // 도착 음성이 끝날 시간을 준 뒤 TTS/서비스를 해제
-            stopNavigation("목적지 도착으로 안내가 종료되었습니다.", speechGraceMs = ARRIVAL_SPEECH_GRACE_MS)
+            // 도착 음성이 끝날 시간을 준 뒤 TTS/서비스를 해제하고, 도착 알림은 같은 ID로 남긴다
+            stopNavigation(
+                "목적지 도착으로 안내가 종료되었습니다.",
+                speechGraceMs = ARRIVAL_SPEECH_GRACE_MS,
+                finalMessage = arrivalMsg
+            )
             return
         }
 
@@ -236,7 +245,7 @@ class TmapNavigationService : Service(), LocationListener {
         includeMap: Boolean
     ) {
         if (!includeMap || lat == null || lon == null || mapExecutor.isShutdown) {
-            HudNotificationPublisher.publish(this, message, null)
+            HudNotificationPublisher.publishNav(this, message, null)
             return
         }
 
@@ -257,10 +266,10 @@ class TmapNavigationService : Service(), LocationListener {
                 } catch (_: Exception) {
                     null
                 }
-                HudNotificationPublisher.publish(this, message, bitmap)
+                HudNotificationPublisher.publishNav(this, message, bitmap)
             }
         } catch (_: RejectedExecutionException) {
-            HudNotificationPublisher.publish(this, message, null)
+            HudNotificationPublisher.publishNav(this, message, null)
         }
     }
 
@@ -282,7 +291,7 @@ class TmapNavigationService : Service(), LocationListener {
      * GPS 해제 + 상태 동기화는 즉시 수행. speechGraceMs > 0이면 마지막 음성(도착)이 끝나도록
      * TTS 해제·서비스 종료만 지연한다. 사용자가 종료하면 지연 중이어도 즉시 종료한다.
      */
-    private fun stopNavigation(reason: String, speechGraceMs: Long = 0L) {
+    private fun stopNavigation(reason: String, speechGraceMs: Long = 0L, finalMessage: HudMessage? = null) {
         try {
             locationManager?.removeUpdates(this)
         } catch (_: Exception) {
@@ -294,7 +303,14 @@ class TmapNavigationService : Service(), LocationListener {
         TmapNavSession.setNavigating(false)
         TmapNavSession.updateStatus(reason)
         InspectorLogStore.appendSimple("안내 종료: $reason")
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        if (finalMessage != null) {
+            // 도착: 알림은 남기되 포그라운드에서는 분리하고, 같은 ID로 종료 버튼 없는 마지막 알림으로 교체
+            stopForeground(STOP_FOREGROUND_DETACH)
+            HudNotificationPublisher.publishFinal(this, finalMessage)
+        } else {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            HudNotificationPublisher.cancelNav(this)
+        }
 
         mainHandler.removeCallbacks(finishRunnable)
         if (speechGraceMs > 0L) {

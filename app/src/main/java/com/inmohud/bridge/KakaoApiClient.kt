@@ -31,6 +31,21 @@ object KakaoApiClient {
         }
     }
 
+    /** 지도 탭 좌표 → 건물명/도로명/지번 주소 (카카오 로컬 coord2address). 실패 시 예외. */
+    fun reverseGeocode(restKey: String, lat: Double, lon: Double): TappedPlace {
+        val conn = openGet(KakaoAddressParser.coord2AddressUrl(lat, lon), restKey)
+        return try {
+            val code = conn.responseCode
+            val body = readBody(conn)
+            if (code !in 200..299) {
+                throw IllegalStateException("주소 조회 실패 (HTTP $code)")
+            }
+            KakaoAddressParser.parseCoord2Address(body)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     fun requestRoute(
         restKey: String,
         mode: RouteMode,
